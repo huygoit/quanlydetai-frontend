@@ -114,16 +114,13 @@ const ProposalFormPage: React.FC = () => {
     proposal?.status === 'RETURNED' ||
     proposal?.status === 'YEU_CAU_BS';
 
-  /** Nháp / trả lại vẫn soạn được khi chưa có kỳ. Chỉ chặn nút Gửi. */
+  /** Nháp / trả lại / bổ sung — được soạn và nộp bất cứ lúc nào (không phụ thuộc kỳ CFP). */
   const dangSoan =
     !isEdit || proposal?.status === 'DRAFT' || proposal?.status === 'RETURNED';
   const formMo =
-    (coTheSua && (dangSoan || !kyHetHan || proposal?.status === 'YEU_CAU_BS')) ||
+    (coTheSua && (dangSoan || proposal?.status === 'YEU_CAU_BS')) ||
     (dangDieuChinh && !khoaTruongDieuChinh);
-  const khoaTruongKhac =
-    !coTheSua ||
-    dangDieuChinh ||
-    (isEdit && kyHetHan && !dangSoan && proposal?.status !== 'YEU_CAU_BS');
+  const khoaTruongKhac = !coTheSua || dangDieuChinh;
 
   const processTypeOptions = useMemo(
     () =>
@@ -288,10 +285,8 @@ const ProposalFormPage: React.FC = () => {
       message.warning('Vui lòng chọn Cấp ý tưởng/đề tài');
       return;
     }
-    if (!(await kiemTraKy(payload.level || 'TRUONG', payload.projectProcessTypeId))) {
-      message.error('Không có kỳ tiếp nhận đang mở cho cấp đề tài này.');
-      return;
-    }
+    // Kỳ CFP chỉ để tham khảo — không chặn lưu nháp
+    void kiemTraKy(payload.level || 'TRUONG', payload.projectProcessTypeId);
     setSaving(true);
     try {
       if (isEdit) {
@@ -328,10 +323,8 @@ const ProposalFormPage: React.FC = () => {
       return;
     }
     const dangBoSungPkh = proposal?.status === 'YEU_CAU_BS';
-    if (!dangBoSungPkh && !(await kiemTraKy(payload.level || 'TRUONG', payload.projectProcessTypeId))) {
-      message.error('Kỳ tiếp nhận đã hết hạn — không gửi được.');
-      return;
-    }
+    // Kỳ CFP chỉ để tham khảo — được nộp bất cứ lúc nào
+    void kiemTraKy(payload.level || 'TRUONG', payload.projectProcessTypeId);
     setSubmitting(true);
     try {
       let pid = isEdit ? Number(id) : 0;
@@ -423,32 +416,17 @@ const ProposalFormPage: React.FC = () => {
               <span>
                 Kỳ đang mở: <strong>{kyMo.title}</strong> — hạn nộp{' '}
                 <strong>{dayjs(kyMo.deadlineAt).format('DD/MM/YYYY')}</strong>
+                {' '}(tham khảo — vẫn nộp được khi chưa có / hết kỳ)
               </span>
             }
           />
         )}
-        {!isEdit && !kyMo && !kyHetHan && (
+        {kyHetHan && (
           <Alert
             type="info"
             showIcon
-            message="Chọn cấp đề tài (QT) để kiểm tra kỳ tiếp nhận đang mở"
-            description="Hệ thống đối chiếu cấp bạn chọn với thông báo tuyển chọn đã công bố. Chọn đúng cấp trên CFP thì mới nộp được."
-          />
-        )}
-        {kyHetHan && dangSoan && (
-          <Alert
-            type="warning"
-            showIcon
-            message="Chưa có kỳ thông báo tuyển chọn đang mở"
-            description="Vẫn soạn và lưu được đề xuất. Nút gửi hồ sơ hiện khi Phòng KH mở kỳ cho cấp này."
-          />
-        )}
-        {kyHetHan && !dangSoan && (
-          <Alert
-            type="error"
-            showIcon
-            message="Không có kỳ OPEN khớp cấp đã chọn"
-            description="Kỳ tiếp nhận đã hết hạn, chưa mở, hoặc thông báo tuyển chọn không áp dụng cấp này. Hãy chọn đúng cấp trên CFP, hoặc liên hệ PKH gia hạn/mở kỳ."
+            message="Hiện chưa có kỳ thông báo tuyển chọn đang mở cho cấp này"
+            description="Bạn vẫn soạn, lưu và nộp đề xuất bình thường. Khi PKH mở kỳ khớp cấp, hệ thống sẽ gắn đề xuất vào thông báo (nếu còn phù hợp)."
           />
         )}
         {proposal?.status === 'RETURNED' && proposal.unitComment && (
@@ -672,7 +650,7 @@ const ProposalFormPage: React.FC = () => {
                         }
                       },
                     }}
-                    extra="Có thể chọn nhiều cấp (giống ý tưởng). Cấp đầu tiên dùng để khớp kỳ tiếp nhận."
+                    extra="Có thể chọn nhiều cấp (giống ý tưởng). Cấp đầu tiên dùng để gắn thông báo nếu đang có kỳ mở."
                   />
                 </Col>
                 <Col xs={24} md={12}>
@@ -827,12 +805,12 @@ const ProposalFormPage: React.FC = () => {
             Nộp lại điều chỉnh
           </Button>
         )}
-        {coTheSua && (dangSoan || !kyHetHan || proposal?.status === 'YEU_CAU_BS') && (
+        {coTheSua && (
           <Button icon={<SaveOutlined />} loading={saving} onClick={() => void luuNhap()}>
             Lưu
           </Button>
         )}
-        {coTheSua && (!kyHetHan || proposal?.status === 'YEU_CAU_BS') && (
+        {coTheSua && (
           <Button
             type="primary"
             icon={<SendOutlined />}
