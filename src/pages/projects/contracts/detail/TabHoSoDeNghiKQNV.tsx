@@ -25,9 +25,20 @@ import {
 import { uploadFileDon } from '@/services/api/fileUpload';
 import { layThongBaoLoi } from '@/utils/apiErrorMessage';
 import {
+  laUrlGoogleDrive,
+  MSG_URL_GOOGLE_DRIVE,
+} from '@/utils/googleDriveUrl';
+import {
+  ACCEPT_PDF_WORD_ZIP,
+  laFilePdfWordZip,
+  MSG_FILE_PDF_WORD_ZIP,
+} from '@/utils/fileAccept';
+
+import {
   CheckCircleFilled,
   DeleteOutlined,
   DownloadOutlined,
+  EditOutlined,
   ExperimentOutlined,
   FileProtectOutlined,
   FileTextOutlined,
@@ -37,6 +48,8 @@ import {
   RollbackOutlined,
   SendOutlined,
   SolutionOutlined,
+  PaperClipOutlined,
+  PlusOutlined,
   TeamOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
@@ -67,13 +80,18 @@ import {
   type SetStateAction,
 } from 'react';
 
+const COLLAPSE_MC_KEYS = ['pub', 'app', 'tan', 'ip', 'trn'] as const;
+
 const { Text, Title, Paragraph } = Typography;
 
 type MinhChung = {
   key: string;
   title: string;
-  file?: TepModule56 | null;
+  /** Cho phép nhiều file minh chứng; thêm mới / xóa (không đổi file) */
+  files: TepModule56[];
   link: string;
+  /** true = đang gõ URL; false/undefined + URL Drive hợp lệ = hiện hyperlink */
+  dangSuaLink?: boolean;
 };
 
 type Props = {
@@ -121,6 +139,17 @@ function oWrap(v: unknown) {
   return <div style={STYLE_WRAP}>{s || '—'}</div>;
 }
 
+function mcTrong(map: Record<string, MinhChung>, k: string, title: string): MinhChung {
+  return (
+    map[k] || {
+      key: k,
+      title,
+      link: '',
+      files: [],
+    }
+  );
+}
+
 function cotMinhChung<T extends { id: string }>(opts: {
   keyOf: (row: T) => string;
   titleOf: (row: T) => string;
@@ -132,73 +161,206 @@ function cotMinhChung<T extends { id: string }>(opts: {
   return {
     title: tieuDeWrap('Minh chứng'),
     key: 'minh_chung',
-    width: 280,
+    width: 320,
     fixed: 'right',
     onHeaderCell: () => ({ style: STYLE_WRAP }),
     onCell: () => ({ style: { ...STYLE_WRAP, verticalAlign: 'top' } }),
     render: (_, row) => {
       const k = keyOf(row);
-      const mc = map[k] || {
-        key: k,
-        title: titleOf(row),
-        link: '',
-        file: null,
+      const title = titleOf(row);
+      const mc = mcTrong(map, k, title);
+      const files = mc.files || [];
+      const coMc = !!(files.length || mc.link?.trim());
+
+      const ghiMc = (patch: Partial<MinhChung>) => {
+        setMap((s) => {
+          const cu = mcTrong(s, k, title);
+          return {
+            ...s,
+            [k]: {
+              ...cu,
+              key: k,
+              title,
+              ...patch,
+            },
+          };
+        });
       };
-      const coMc = !!(mc.file?.fileUrl || mc.link?.trim());
+
       return (
-        <Space direction="vertical" size={6} style={{ width: '100%' }}>
-          <Space size={6} wrap>
-            {coMc ? (
-              <CheckCircleFilled
-                style={{ color: '#52c41a', fontSize: 16 }}
-                title="Đã có minh chứng"
-              />
-            ) : (
-              <Tag style={{ margin: 0 }}>Chưa có</Tag>
-            )}
-            {mc.file?.fileUrl ? (
-              <a href={mc.file.fileUrl} target="_blank" rel="noreferrer">
-                {mc.file.fileName || 'File'}
-              </a>
-            ) : null}
-          </Space>
-          {editable ? (
-            <>
+        <Space direction="vertical" size={8} style={{ width: '100%' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Space size={6} wrap>
+              {coMc ? (
+                <CheckCircleFilled
+                  style={{ color: '#52c41a', fontSize: 16 }}
+                  title="Đã có minh chứng"
+                />
+              ) : (
+                <Tag style={{ margin: 0 }}>Chưa có</Tag>
+              )}
+              {files.length > 0 ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {files.length} file
+                </Text>
+              ) : null}
+            </Space>
+            {editable ? (
               <ChonTep
                 maxBytes={HAN_FILE.tomTat}
-                nhan={mc.file?.fileUrl ? 'Đổi file' : 'Chọn file'}
+                nhan="Thêm file"
+                type="dashed"
+                icon={<PlusOutlined />}
                 onCo={(t) =>
-                  setMap((s) => ({
-                    ...s,
-                    [k]: {
-                      key: k,
-                      title: titleOf(row),
-                      link: s[k]?.link || '',
-                      file: t,
-                    },
-                  }))
+                  ghiMc({
+                    files: [...files, t],
+                    dangSuaLink: mc.dangSuaLink,
+                  })
                 }
               />
-              <Input
-                size="small"
-                prefix={<LinkOutlined />}
-                placeholder="Hoặc nhập URL tài liệu"
-                value={mc.link}
-                onChange={(e) =>
-                  setMap((s) => ({
-                    ...s,
-                    [k]: {
-                      key: k,
-                      title: titleOf(row),
-                      file: s[k]?.file || null,
+            ) : null}
+          </div>
+
+          {files.length > 0 ? (
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              {files.map((f, i) => (
+                <div
+                  key={`${f.fileUrl}-${i}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 8px',
+                    borderRadius: 6,
+                    background: '#fafafa',
+                    border: '1px solid #f0f0f0',
+                  }}
+                >
+                  <PaperClipOutlined style={{ color: '#8c8c8c', flexShrink: 0 }} />
+                  <a
+                    href={f.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: 12,
+                    }}
+                    title={f.fileName || 'File'}
+                  >
+                    {f.fileName || `File ${i + 1}`}
+                  </a>
+                  {editable ? (
+                    <Button
+                      type="text"
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      title="Xóa file"
+                      style={{ flexShrink: 0 }}
+                      onClick={() =>
+                        ghiMc({
+                          files: files.filter((_, idx) => idx !== i),
+                        })
+                      }
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </Space>
+          ) : null}
+
+          {editable ? (
+            <>
+              {mc.link?.trim() &&
+              laUrlGoogleDrive(mc.link) &&
+              !mc.dangSuaLink ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 8px',
+                    borderRadius: 6,
+                    background: '#fafafa',
+                    border: '1px solid #f0f0f0',
+                  }}
+                >
+                  <LinkOutlined style={{ color: '#8c8c8c', flexShrink: 0 }} />
+                  <a
+                    href={mc.link.trim()}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: 12,
+                    }}
+                    title={mc.link.trim()}
+                  >
+                    {mc.link.trim()}
+                  </a>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<EditOutlined />}
+                    title="Sửa URL"
+                    style={{ flexShrink: 0 }}
+                    onClick={() => ghiMc({ dangSuaLink: true })}
+                  />
+                </div>
+              ) : (
+                <Input
+                  size="small"
+                  prefix={<LinkOutlined />}
+                  placeholder="URL Google Drive (https://drive.google.com/...)"
+                  value={mc.link}
+                  autoFocus={!!mc.dangSuaLink}
+                  status={
+                    mc.link?.trim() && !laUrlGoogleDrive(mc.link)
+                      ? 'error'
+                      : undefined
+                  }
+                  onChange={(e) =>
+                    ghiMc({
                       link: e.target.value,
-                    },
-                  }))
-                }
-              />
+                      dangSuaLink: true,
+                    })
+                  }
+                  onBlur={(e) => {
+                    const link = String(e.target.value || '').trim();
+                    if (link && !laUrlGoogleDrive(link)) {
+                      message.warning(MSG_URL_GOOGLE_DRIVE);
+                      return;
+                    }
+                    // Tab/blur: URL Drive hợp lệ (hoặc trống) → hiện hyperlink nếu có
+                    ghiMc({ link, dangSuaLink: false });
+                  }}
+                  onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
+                />
+              )}
             </>
           ) : mc.link?.trim() ? (
-            <a href={mc.link} target="_blank" rel="noreferrer">
+            <a
+              href={mc.link}
+              target="_blank"
+              rel="noreferrer"
+              style={{ wordBreak: 'break-all', fontSize: 12 }}
+            >
               {mc.link}
             </a>
           ) : null}
@@ -232,6 +394,12 @@ export function TabHoSoDeNghiKQNV({
   const [moBs, setMoBs] = useState(false);
   const [lyDoBs, setLyDoBs] = useState('');
   const [dangPkh, setDangPkh] = useState(false);
+  /** Collapse mục c) — controlled để mở panel khi thiếu minh chứng */
+  const [collapseMcKeys, setCollapseMcKeys] = useState<string[]>([
+    ...COLLAPSE_MC_KEYS,
+  ]);
+  /** Panel đang cần chú ý (thiếu minh chứng khi nộp) */
+  const [panelHighlight, setPanelHighlight] = useState<string | null>(null);
 
   const pubs = useMemo(
     () => (er.publications || []).filter((r) => r.content?.trim()),
@@ -307,23 +475,74 @@ export function TabHoSoDeNghiKQNV({
           });
         }
         const products = hs?.dossier?.products || [];
-        if (!products.length) return;
+        // Ưu tiên evidences trong publicationsNote (đủ key + nhiều file)
+        const evidenceByKey: Record<
+          string,
+          {
+            link?: string | null;
+            fileUrl?: string | null;
+            fileName?: string | null;
+            files?: TepModule56[];
+          }
+        > = {};
+        try {
+          const meta = JSON.parse(hs?.dossier?.publicationsNote || '');
+          if (
+            meta?.kind === 'EVALUATION_REQUEST' &&
+            Array.isArray(meta.evidences)
+          ) {
+            for (const ev of meta.evidences) {
+              if (ev?.key) evidenceByKey[String(ev.key)] = ev;
+            }
+          }
+        } catch {
+          /* bỏ qua note không phải JSON */
+        }
+        if (!products.length && !Object.keys(evidenceByKey).length) return;
+
+        const layFiles = (src: {
+          files?: TepModule56[] | null;
+          fileUrl?: string | null;
+          fileName?: string | null;
+          name?: string;
+        }): TepModule56[] => {
+          if (Array.isArray(src.files) && src.files.length) {
+            return src.files.filter((f) => f?.fileUrl);
+          }
+          if (src.fileUrl) {
+            return [
+              {
+                fileName: src.fileName || src.name || 'File',
+                fileUrl: src.fileUrl,
+                fileSize: 0,
+              },
+            ];
+          }
+          return [];
+        };
+
         setMcMap((cu) => {
           const next = { ...cu };
           for (const row of tatCaKeys) {
+            const ev = evidenceByKey[row.key];
             const hit = products.find((p) => p.name === row.title);
-            if (!hit) continue;
+            if (!ev && !hit) continue;
+            const files = ev
+              ? layFiles({
+                  files: ev.files,
+                  fileUrl: ev.fileUrl,
+                  fileName: ev.fileName || undefined,
+                })
+              : layFiles({
+                  files: hit?.files,
+                  fileUrl: hit?.fileUrl,
+                  name: hit?.name,
+                });
             next[row.key] = {
               key: row.key,
               title: row.title,
-              link: hit.link || '',
-              file: hit.fileUrl
-                ? {
-                    fileName: hit.name,
-                    fileUrl: hit.fileUrl,
-                    fileSize: 0,
-                  }
-                : null,
+              link: (ev?.link ?? hit?.link) || '',
+              files,
             };
           }
           return next;
@@ -339,17 +558,37 @@ export function TabHoSoDeNghiKQNV({
   const coQuyenNop = canBoSungLai;
   const thieuMinhChung = tatCaKeys.filter((r) => {
     const mc = mcMap[r.key];
-    return !(mc?.file?.fileUrl || mc?.link?.trim());
+    return !((mc?.files?.length || 0) > 0 || mc?.link?.trim());
   });
   const daCoMc = tatCaKeys.length - thieuMinhChung.length;
+
+  /** Chỉ mở + cuộn tới panel Collapse có dòng thiếu minh chứng */
+  const nhayToiPanelThieu = (rowKey: string) => {
+    const panel = String(rowKey).split(':')[0] || '';
+    if (!panel) return;
+    setCollapseMcKeys((cu) => (cu.includes(panel) ? cu : [...cu, panel]));
+    setPanelHighlight(panel);
+    window.setTimeout(() => {
+      const el = document.getElementById(`mc-panel-${panel}`);
+      const target =
+        (el?.closest('.ant-collapse-item') as HTMLElement | null) || el;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 200);
+    window.setTimeout(() => {
+      setPanelHighlight((cu) => (cu === panel ? null : cu));
+    }, 3500);
+  };
 
   const bodyLuu = (submit: boolean) => {
     const products = tatCaKeys.map((r) => {
       const mc = mcMap[r.key];
+      const files = mc?.files || [];
+      const first = files[0] || null;
       return {
         name: r.title,
-        fileUrl: mc?.file?.fileUrl || null,
+        fileUrl: first?.fileUrl || null,
         link: mc?.link?.trim() || null,
+        files,
       };
     });
     return {
@@ -359,12 +598,15 @@ export function TabHoSoDeNghiKQNV({
       products,
       evidences: tatCaKeys.map((r) => {
         const mc = mcMap[r.key];
+        const files = mc?.files || [];
+        const first = files[0] || null;
         return {
           key: r.key,
           title: r.title,
-          fileUrl: mc?.file?.fileUrl || null,
-          fileName: mc?.file?.fileName || null,
+          fileUrl: first?.fileUrl || null,
+          fileName: first?.fileName || null,
           link: mc?.link?.trim() || null,
+          files,
         };
       }),
     };
@@ -404,6 +646,10 @@ export function TabHoSoDeNghiKQNV({
     file: File,
     loai: 'don' | 'baocao',
   ) => {
+    if (!laFilePdfWordZip(file)) {
+      message.error(MSG_FILE_PDF_WORD_ZIP);
+      return Upload.LIST_IGNORE;
+    }
     if (file.size > HAN_FILE.tomTat) {
       message.error(
         `File vượt ${Math.round(HAN_FILE.tomTat / 1024 / 1024)}MB`,
@@ -444,7 +690,20 @@ export function TabHoSoDeNghiKQNV({
     return Upload.LIST_IGNORE;
   };
 
+  const kiemTraUrlMinhChung = () => {
+    const loi = tatCaKeys.filter((r) => {
+      const link = mcMap[r.key]?.link?.trim();
+      return !!link && !laUrlGoogleDrive(link);
+    });
+    if (loi.length) {
+      message.warning(MSG_URL_GOOGLE_DRIVE);
+      return false;
+    }
+    return true;
+  };
+
   const luuNhap = async () => {
+    if (!kiemTraUrlMinhChung()) return;
     setDangGui(true);
     try {
       await luuHoSoDeNghiDanhGia(outlineId, bodyLuu(false));
@@ -457,16 +716,29 @@ export function TabHoSoDeNghiKQNV({
   };
 
   const nopHoSo = () => {
+    if (!donDeNghi?.fileUrl) {
+      message.warning('Vui lòng tải lên đơn đề nghị hoàn chỉnh (BM-05.01) trước khi nộp.');
+      return;
+    }
+    if (!baoCao?.fileUrl) {
+      message.warning(
+        'Vui lòng tải lên báo cáo tổng kết hoàn chỉnh (BM-05.02) trước khi nộp.',
+      );
+      return;
+    }
     if (!tatCaKeys.length) {
       message.warning('Thuyết minh chưa có kết quả dự kiến để nộp minh chứng.');
       return;
     }
     if (thieuMinhChung.length) {
+      const dongDau = thieuMinhChung[0]!;
       message.warning(
         `Còn ${thieuMinhChung.length} dòng chưa có minh chứng (file hoặc URL).`,
       );
+      nhayToiPanelThieu(dongDau.key);
       return;
     }
+    if (!kiemTraUrlMinhChung()) return;
     Modal.confirm({
       title: 'Nộp hồ sơ đánh giá KQNV?',
       content:
@@ -675,12 +947,16 @@ export function TabHoSoDeNghiKQNV({
     [mcMap, coQuyenNop],
   );
 
-  const panelStyle = (border: string, bg: string) => ({
+  const panelStyle = (key: string, border: string, bg: string) => ({
     marginBottom: 12,
     borderRadius: 10,
-    border: `1px solid ${border}`,
-    background: bg,
+    border:
+      panelHighlight === key ? '2px solid #ff4d4f' : `1px solid ${border}`,
+    background: panelHighlight === key ? '#fff2f0' : bg,
+    boxShadow:
+      panelHighlight === key ? '0 0 0 3px rgba(255,77,79,0.2)' : undefined,
     overflow: 'hidden' as const,
+    scrollMarginTop: 80,
   });
 
   const coDuLieu =
@@ -803,6 +1079,7 @@ export function TabHoSoDeNghiKQNV({
                         <Upload
                           showUploadList={false}
                           maxCount={1}
+                          accept={ACCEPT_PDF_WORD_ZIP}
                           disabled={dangUploadDon}
                           beforeUpload={(f) => {
                             void uploadVaLuu(f as File, 'don');
@@ -831,6 +1108,7 @@ export function TabHoSoDeNghiKQNV({
               <Upload.Dragger
                 multiple={false}
                 showUploadList={false}
+                accept={ACCEPT_PDF_WORD_ZIP}
                 disabled={dangUploadDon}
                 beforeUpload={(file) => {
                   void uploadVaLuu(file as File, 'don');
@@ -845,7 +1123,7 @@ export function TabHoSoDeNghiKQNV({
                   Kéo thả hoặc bấm để tải lên đơn đề nghị hoàn chỉnh
                 </p>
                 <p className="ant-upload-hint">
-                  PDF / Word · tối đa{' '}
+                  PDF / Word / ZIP · tối đa{' '}
                   {Math.round(HAN_FILE.tomTat / 1024 / 1024)}MB
                 </p>
               </Upload.Dragger>
@@ -940,6 +1218,7 @@ export function TabHoSoDeNghiKQNV({
                         <Upload
                           showUploadList={false}
                           maxCount={1}
+                          accept={ACCEPT_PDF_WORD_ZIP}
                           disabled={dangUploadBc}
                           beforeUpload={(f) => {
                             void uploadVaLuu(f as File, 'baocao');
@@ -968,6 +1247,7 @@ export function TabHoSoDeNghiKQNV({
               <Upload.Dragger
                 multiple={false}
                 showUploadList={false}
+                accept={ACCEPT_PDF_WORD_ZIP}
                 disabled={dangUploadBc}
                 beforeUpload={(file) => {
                   void uploadVaLuu(file as File, 'baocao');
@@ -982,7 +1262,7 @@ export function TabHoSoDeNghiKQNV({
                   Kéo thả hoặc bấm để tải lên báo cáo tổng kết hoàn chỉnh
                 </p>
                 <p className="ant-upload-hint">
-                  PDF / Word · tối đa{' '}
+                  PDF / Word / ZIP · tối đa{' '}
                   {Math.round(HAN_FILE.tomTat / 1024 / 1024)}MB
                 </p>
               </Upload.Dragger>
@@ -1021,8 +1301,9 @@ export function TabHoSoDeNghiKQNV({
         >
           <Paragraph type="secondary" style={{ marginBottom: 12 }}>
             Giữ nguyên cột như thuyết minh. Cột <Text strong>Minh chứng</Text>:
-            chọn file (≤ {Math.round(HAN_FILE.tomTat / 1024 / 1024)}MB) hoặc
-            nhập URL. Có minh chứng sẽ hiện{' '}
+            thêm nhiều file PDF/Word/ZIP (≤{' '}
+            {Math.round(HAN_FILE.tomTat / 1024 / 1024)}MB/file) hoặc nhập URL
+            Google Drive. Có minh chứng sẽ hiện{' '}
             <CheckCircleFilled style={{ color: '#52c41a' }} />.
           </Paragraph>
 
@@ -1034,20 +1315,28 @@ export function TabHoSoDeNghiKQNV({
           ) : (
             <Collapse
               bordered={false}
-              defaultActiveKey={['pub', 'app', 'tan', 'ip', 'trn']}
+              activeKey={collapseMcKeys}
+              onChange={(keys) =>
+                setCollapseMcKeys(
+                  Array.isArray(keys) ? keys.map(String) : [String(keys)],
+                )
+              }
               style={{ background: 'transparent' }}
               items={[
                 pubs.length
                   ? {
                       key: 'pub',
                       label: (
-                        <Space>
-                          <ReadOutlined style={{ color: '#1677ff' }} />
-                          <Text strong>Công bố khoa học</Text>
-                          {demDong(pubs.length)}
-                        </Space>
+                        <span id="mc-panel-pub">
+                          <Space>
+                            <ReadOutlined style={{ color: '#1677ff' }} />
+                            <Text strong>Công bố khoa học</Text>
+                            {demDong(pubs.length)}
+                          </Space>
+                        </span>
                       ),
                       style: panelStyle(
+                        'pub',
                         '#91caff',
                         'linear-gradient(180deg, #e6f4ff 0%, #fff 48px)',
                       ),
@@ -1066,16 +1355,19 @@ export function TabHoSoDeNghiKQNV({
                   ? {
                       key: 'app',
                       label: (
-                        <Space>
-                          <SolutionOutlined style={{ color: '#13c2c2' }} />
-                          <Text strong>
-                            Nguyên lý, phương pháp, tiêu chuẩn, phần mềm & sản
-                            phẩm khác
-                          </Text>
-                          {demDong(apps.length)}
-                        </Space>
+                        <span id="mc-panel-app">
+                          <Space>
+                            <SolutionOutlined style={{ color: '#13c2c2' }} />
+                            <Text strong>
+                              Nguyên lý, phương pháp, tiêu chuẩn, phần mềm & sản
+                              phẩm khác
+                            </Text>
+                            {demDong(apps.length)}
+                          </Space>
+                        </span>
                       ),
                       style: panelStyle(
+                        'app',
                         '#87e8de',
                         'linear-gradient(180deg, #e6fffb 0%, #fff 48px)',
                       ),
@@ -1094,13 +1386,16 @@ export function TabHoSoDeNghiKQNV({
                   ? {
                       key: 'tan',
                       label: (
-                        <Space>
-                          <ExperimentOutlined style={{ color: '#fa8c16' }} />
-                          <Text strong>Sản phẩm dạng mẫu / vật thể</Text>
-                          {demDong(tans.length)}
-                        </Space>
+                        <span id="mc-panel-tan">
+                          <Space>
+                            <ExperimentOutlined style={{ color: '#fa8c16' }} />
+                            <Text strong>Sản phẩm dạng mẫu / vật thể</Text>
+                            {demDong(tans.length)}
+                          </Space>
+                        </span>
                       ),
                       style: panelStyle(
+                        'tan',
                         '#ffd591',
                         'linear-gradient(180deg, #fff7e6 0%, #fff 48px)',
                       ),
@@ -1119,13 +1414,16 @@ export function TabHoSoDeNghiKQNV({
                   ? {
                       key: 'ip',
                       label: (
-                        <Space>
-                          <FileProtectOutlined style={{ color: '#722ed1' }} />
-                          <Text strong>Sở hữu trí tuệ</Text>
-                          {demDong(ips.length)}
-                        </Space>
+                        <span id="mc-panel-ip">
+                          <Space>
+                            <FileProtectOutlined style={{ color: '#722ed1' }} />
+                            <Text strong>Sở hữu trí tuệ</Text>
+                            {demDong(ips.length)}
+                          </Space>
+                        </span>
                       ),
                       style: panelStyle(
+                        'ip',
                         '#d3adf7',
                         'linear-gradient(180deg, #f9f0ff 0%, #fff 48px)',
                       ),
@@ -1144,13 +1442,16 @@ export function TabHoSoDeNghiKQNV({
                   ? {
                       key: 'trn',
                       label: (
-                        <Space>
-                          <RocketOutlined style={{ color: '#eb2f96' }} />
-                          <Text strong>Đào tạo sau đại học</Text>
-                          {demDong(trns.length)}
-                        </Space>
+                        <span id="mc-panel-trn">
+                          <Space>
+                            <RocketOutlined style={{ color: '#eb2f96' }} />
+                            <Text strong>Đào tạo sau đại học</Text>
+                            {demDong(trns.length)}
+                          </Space>
+                        </span>
                       ),
                       style: panelStyle(
+                        'trn',
                         '#ffadd2',
                         'linear-gradient(180deg, #fff0f6 0%, #fff 48px)',
                       ),

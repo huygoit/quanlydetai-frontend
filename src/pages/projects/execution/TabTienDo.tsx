@@ -16,7 +16,6 @@ import {
 import { formatVnd } from '@/utils/format';
 import {
   CalendarOutlined,
-  DownloadOutlined,
   FileTextOutlined,
 } from '@ant-design/icons';
 import {
@@ -34,7 +33,6 @@ import {
   Space,
   Table,
   Tag,
-  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -206,7 +204,9 @@ export function TabTienDo({
   const luu = async (submit: boolean) => {
     if (!ky) return;
     if (tongTep > HAN_FILE.tienDo) {
-      message.warning('Tổng minh chứng vượt 50MB');
+      message.warning(
+        `Tổng minh chứng vượt ${Math.round(HAN_FILE.tienDo / 1024 / 1024)}MB`,
+      );
       return;
     }
     const rows = contentRows.filter((r) => r.milestone.trim()).slice(0, 1);
@@ -270,24 +270,6 @@ export function TabTienDo({
     } finally {
       setSaving(false);
     }
-  };
-
-  /** Tải báo cáo/minh chứng — sau này nối xuất BM.08 */
-  const taiBaoCao = (row: KyTienDo) => {
-    const files = row.report?.attachments || [];
-    if (files.length) {
-      files.forEach((f) => {
-        if (f.fileUrl) window.open(f.fileUrl, '_blank', 'noopener,noreferrer');
-      });
-      return;
-    }
-    if (!row.report) {
-      message.info('Chưa có báo cáo để tải. Hãy tạo và nộp báo cáo trước.');
-      return;
-    }
-    message.info(
-      'Biểu mẫu báo cáo tiến độ (BM.08) sẽ được bổ sung để tải về. Hiện chưa có file đính kèm.',
-    );
   };
 
   const xoaBaoCao = (row: KyTienDo) => {
@@ -428,36 +410,48 @@ export function TabTienDo({
             },
           },
           {
-            title: 'Tải báo cáo',
-            width: 120,
-            align: 'center',
-            render: (_, r) => (
-              <Tooltip
-                title={
-                  r.report?.attachments?.length
-                    ? 'Tải minh chứng đính kèm'
-                    : r.report
-                      ? 'Biểu mẫu BM.08 sẽ bổ sung sau'
-                      : 'Chưa có báo cáo'
-                }
-              >
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  disabled={!r.report}
-                  onClick={() => taiBaoCao(r)}
+            title: 'Minh chứng',
+            width: 280,
+            ellipsis: false,
+            render: (_, r) => {
+              const files = r.report?.attachments || [];
+              if (!files.length) {
+                return <Text type="secondary">—</Text>;
+              }
+              return (
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: 18,
+                    listStyleType: 'disc',
+                  }}
                 >
-                  Tải về
-                </Button>
-              </Tooltip>
-            ),
+                  {files.map((f) => (
+                    <li key={f.fileUrl || f.fileName} style={{ marginBottom: 2 }}>
+                      {f.fileUrl ? (
+                        <a
+                          href={f.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={f.fileName}
+                          style={{ wordBreak: 'break-all' }}
+                        >
+                          {f.fileName || 'Tệp đính kèm'}
+                        </a>
+                      ) : (
+                        <Text type="secondary">{f.fileName || '—'}</Text>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              );
+            },
           },
           {
             title: 'Thao tác',
-            width: 260,
+            width: 160,
             render: (_, r) => (
-              <Space wrap>
+              <Space direction="vertical" size={0}>
                 {suaDuoc(r) && (
                   <>
                     {r.report ? (
@@ -788,7 +782,10 @@ export function TabTienDo({
               )}
             </Card>
 
-            <Card size="small" title="Minh chứng (tổng ≤ 50MB)">
+            <Card
+              size="small"
+              title={`Minh chứng (tổng ≤ ${Math.round(HAN_FILE.tienDo / 1024 / 1024)}MB)`}
+            >
               {dangSua && (
                 <ChonTep
                   maxBytes={HAN_FILE.tienDo}
@@ -796,7 +793,8 @@ export function TabTienDo({
                 />
               )}
               <Text type="secondary" style={{ display: 'block', margin: '8px 0' }}>
-                Đã chọn: {(tongTep / (1024 * 1024)).toFixed(2)} / 50 MB
+                Đã chọn: {(tongTep / (1024 * 1024)).toFixed(2)} /{' '}
+                {Math.round(HAN_FILE.tienDo / 1024 / 1024)} MB
               </Text>
               {tep.length === 0 ? (
                 <Text type="secondary">Chưa có file</Text>

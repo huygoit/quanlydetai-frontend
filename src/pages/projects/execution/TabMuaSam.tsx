@@ -157,11 +157,15 @@ export function TabMuaSam({
   };
 
   const docHangTuBang = (): DongHang[] => {
-    const tuBang =
-      (bangHangRef.current?.getRowsData?.() as DongHang[] | undefined) || items;
-    return tuBang.map((d) => {
+    // getRowsData() có thể trả [] (truthy) → không được || items
+    const tuBang = bangHangRef.current?.getRowsData?.() as
+      | DongHang[]
+      | undefined;
+    const nguon =
+      Array.isArray(tuBang) && tuBang.length > 0 ? tuBang : items;
+    return nguon.map((d) => {
       const qty = Number(d.qty || 0);
-      const unitPrice = Number(d.unitPrice || 0);
+      const unitPrice = Number(d.unitPrice ?? 0);
       return {
         ...d,
         name: String(d.name || '').trim(),
@@ -177,11 +181,28 @@ export function TabMuaSam({
   const luu = async (submit: boolean) => {
     try {
       const v = await form.validateFields();
+      // Validate ô trong EditableProTable (đơn giá > 0, …)
+      try {
+        await bangHangRef.current?.validateFields?.();
+      } catch {
+        message.warning(
+          'Đơn giá dự kiến phải lớn hơn 0. Vui lòng kiểm tra bảng danh mục hàng hóa.',
+        );
+        return;
+      }
+
       const hang = docHangTuBang().filter(
         (it) => it.name && it.unit && it.qty > 0,
       );
       if (!hang.length) {
         message.warning('Thêm ít nhất một mặt hàng (tên, ĐVT, số lượng).');
+        return;
+      }
+      const dongGiaLoi = hang.filter((it) => !(Number(it.unitPrice) > 0));
+      if (dongGiaLoi.length) {
+        message.warning(
+          `Có ${dongGiaLoi.length} mặt hàng đơn giá bằng 0 hoặc trống. Đơn giá dự kiến phải lớn hơn 0.`,
+        );
         return;
       }
       if (submit && !tep.length) {
@@ -190,7 +211,7 @@ export function TabMuaSam({
       }
 
       setSaving(true);
-      await luuMuaSam({
+      const res = await luuMuaSam({
         id: dang?.id,
         projectOutlineId: outlineId,
         submit,
@@ -210,6 +231,12 @@ export function TabMuaSam({
         })),
         attachments: tep,
       });
+      const phieu = (res as { data?: { overBudget?: boolean } })?.data ?? res;
+      if ((phieu as { overBudget?: boolean })?.overBudget) {
+        message.warning(
+          'Lũy kế mua sắm/tạm ứng vượt hạn mức khoản chi (đã tính cả hồ sơ đang chờ duyệt).',
+        );
+      }
       onXong(
         submit
           ? 'Đã nộp đề nghị mua sắm — chờ PKH xử lý'
@@ -274,7 +301,7 @@ export function TabMuaSam({
       },
     },
     {
-      title: 'Đơn giá dự kiến',
+      title: 'Đơn giá dự kiến *',
       dataIndex: 'unitPrice',
       valueType: 'digit',
       width: 140,
@@ -282,6 +309,19 @@ export function TabMuaSam({
         ...vndInputNumberProps,
         min: 0,
         style: { width: '100%' },
+      },
+      // Không ép min=1 (gõ 0 bị đổi thành 1). Chặn đơn giá = 0 khi Lưu/Nộp.
+      formItemProps: {
+        rules: [
+          { required: true, message: 'Nhập đơn giá' },
+          {
+            validator: async (_, v) => {
+              if (!(Number(v) > 0)) {
+                throw new Error('Đơn giá phải > 0');
+              }
+            },
+          },
+        ],
       },
       render: (_, r) => formatVnd(r.unitPrice),
     },

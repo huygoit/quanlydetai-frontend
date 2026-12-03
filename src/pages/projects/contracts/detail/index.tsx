@@ -6,7 +6,7 @@
 import { NHAN_TRIEN_KHAI } from '@/constants/module56';
 import {
   getProjectContractFlow,
-  PROJECT_CONTRACT_STATUS_MAP,
+  nhanTrangThaiHopDong,
   type ProjectContractFlow,
   type ProjectContractStatus,
 } from '@/services/api/projectContracts';
@@ -214,7 +214,7 @@ const ProjectContractDetailPage: React.FC = () => {
   }
 
   const status = flow?.status as ProjectContractStatus | undefined;
-  const stMap = status ? PROJECT_CONTRACT_STATUS_MAP[status] : null;
+  const stMap = nhanTrangThaiHopDong(status, flow?.workflow?.cnnvConfirmedAt);
   const outlineId = flow?.project_outline_id || outline?.id || 0;
   const daMoTrienKhai =
     status === 'HOP_DONG_DA_KY' ||

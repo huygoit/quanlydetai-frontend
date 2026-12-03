@@ -1,16 +1,30 @@
 import { uploadFileDon } from '@/services/api/fileUpload';
 import type { TepModule56 } from '@/services/api/module56';
+import {
+  ACCEPT_PDF_WORD_ZIP,
+  laFilePdfWordZip,
+  MSG_FILE_PDF_WORD_ZIP,
+} from '@/utils/fileAccept';
+import { UploadOutlined } from '@ant-design/icons';
 import { Button, message, Upload } from 'antd';
+import type { ReactNode } from 'react';
 
 /** Upload một file rồi trả object đúng body Module 5–6. */
 export function ChonTep({
   maxBytes,
   nhan,
   onCo,
+  /** Mặc định chỉ PDF / Word / ZIP */
+  chiPdfWordZip = true,
+  icon,
+  type = 'default',
 }: {
   maxBytes: number;
   nhan?: string;
   onCo: (tep: TepModule56) => void;
+  chiPdfWordZip?: boolean;
+  icon?: ReactNode;
+  type?: 'default' | 'dashed' | 'link' | 'primary' | 'text';
 }) {
   return (
     // Chặn nổi bọt ra Collapse/row — không gắn stopPropagation trên Button
@@ -23,7 +37,12 @@ export function ChonTep({
       <Upload
         showUploadList={false}
         maxCount={1}
+        accept={chiPdfWordZip ? ACCEPT_PDF_WORD_ZIP : undefined}
         beforeUpload={async (file) => {
+          if (chiPdfWordZip && !laFilePdfWordZip(file)) {
+            message.error(MSG_FILE_PDF_WORD_ZIP);
+            return Upload.LIST_IGNORE;
+          }
           if (file.size > maxBytes) {
             message.error(
               `File vượt ${Math.round(maxBytes / 1024 / 1024)}MB`,
@@ -43,7 +62,12 @@ export function ChonTep({
           return Upload.LIST_IGNORE;
         }}
       >
-        <Button htmlType="button" type="default" size="small">
+        <Button
+          htmlType="button"
+          type={type}
+          size="small"
+          icon={icon === undefined ? <UploadOutlined /> : icon}
+        >
           {nhan || 'Chọn file'}
         </Button>
       </Upload>

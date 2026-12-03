@@ -384,13 +384,7 @@ export default defineConfig({
           hideInMenu: true,
         },
         {
-          path: '/projects/progress-reports',
-          name: 'Báo cáo tiến độ',
-          icon: 'ScheduleOutlined',
-          component: '@/pages/projects/progress-reports',
-          access: 'canViewTaskFinance',
-        },
-        {
+          // Deep-link cũ / alias tab tiến độ trong màn triển khai (không hiện menu)
           path: '/projects/progress/:outlineId',
           name: 'Chi tiết báo cáo tiến độ',
           component: '@/pages/projects/execution',
@@ -452,13 +446,6 @@ export default defineConfig({
           icon: 'CheckCircleOutlined',
           component: '@/pages/projects/acceptance',
           access: 'canViewAcceptance',
-        },
-        {
-          path: '/projects/achievements',
-          name: 'Thành tựu',
-          icon: 'TrophyOutlined',
-          component: '@/pages/projects/achievements',
-          access: 'canViewAchievements',
         },
       ],
     },

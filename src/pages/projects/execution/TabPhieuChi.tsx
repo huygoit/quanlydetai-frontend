@@ -14,7 +14,6 @@ import { formatVnd, vndInputNumberProps } from '@/utils/format';
 import {
   BankOutlined,
   DeleteOutlined,
-  DownloadOutlined,
   FileProtectOutlined,
   MoneyCollectOutlined,
   PlusOutlined,
@@ -54,6 +53,18 @@ const { Text, Title } = Typography;
 
 function bao(e: any) {
   return e?.data?.message || e?.message || 'Thất bại';
+}
+
+/** Cảnh báo lũy kế vượt hạn mức — chỉ toast, không thêm UI form */
+function canhBaoVuotHanMuc(res: unknown) {
+  const raw = (res as { data?: unknown })?.data ?? res;
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const vuot = list.some((x: any) => !!x?.overBudget);
+  if (vuot) {
+    message.warning(
+      'Lũy kế tạm ứng vượt hạn mức khoản chi (đã tính cả hồ sơ đang chờ duyệt).',
+    );
+  }
 }
 
 type DongKhoan = {
@@ -188,24 +199,27 @@ export function TabPhieuChi({
       };
       if (dang?.id) {
         // Cập nhật phiếu đang sửa bằng dòng đầu
-        await luuPhieuChi({
+        const r1 = await luuPhieuChi({
           id: dang.id,
           ...chung,
           lineCode: lines[0]!.lineCode,
           amount: lines[0]!.amount,
         });
+        canhBaoVuotHanMuc(r1);
         // Các khoản chi thêm lúc sửa → tạo phiếu mới cùng hồ sơ
         if (lines.length > 1) {
-          await luuPhieuChi({
+          const r2 = await luuPhieuChi({
             ...chung,
             lines: lines.slice(1),
           });
+          canhBaoVuotHanMuc(r2);
         }
       } else {
-        await luuPhieuChi({
+        const r = await luuPhieuChi({
           ...chung,
           lines,
         });
+        canhBaoVuotHanMuc(r);
       }
       onXong(submit ? 'Đã nộp hồ sơ tạm ứng' : 'Đã lưu nháp tạm ứng');
       setMo(false);
@@ -231,20 +245,6 @@ export function TabPhieuChi({
         setEditableKeys((keys) => keys.filter((k) => k !== id));
       },
     });
-  };
-
-  /** Tải báo cáo/chứng từ — sau này nối xuất BM.07 */
-  const taiBaoCao = (row: PhieuChi) => {
-    const files = row.attachments || [];
-    if (files.length) {
-      files.forEach((f) => {
-        if (f.fileUrl) window.open(f.fileUrl, '_blank', 'noopener,noreferrer');
-      });
-      return;
-    }
-    message.info(
-      'Biểu mẫu tạm ứng (BM.07) sẽ được bổ sung để tải về. Hiện chưa có file đính kèm.',
-    );
   };
 
   // Xóa yêu cầu tạm ứng trên danh sách (nháp / cần bổ sung)
@@ -286,7 +286,7 @@ export function TabPhieuChi({
       cancelText: 'Hủy',
       onOk: async () => {
         try {
-          await luuPhieuChi({
+          const r = await luuPhieuChi({
             id: row.id,
             projectOutlineId: outlineId,
             submit: true,
@@ -298,6 +298,7 @@ export function TabPhieuChi({
             lineCode: row.lineCode,
             amount: row.amount,
           });
+          canhBaoVuotHanMuc(r);
           onXong('Đã nộp hồ sơ tạm ứng');
           await tai();
         } catch (e: any) {
@@ -471,6 +472,7 @@ export function TabPhieuChi({
         size="small"
         rowKey="id"
         dataSource={rows}
+        scroll={{ x: 960 }}
         locale={{ emptyText: 'Chưa có hồ sơ tạm ứng' }}
         columns={[
           {
@@ -495,49 +497,70 @@ export function TabPhieuChi({
           {
             title: 'Trạng thái',
             dataIndex: 'status',
-            width: 150,
+            width: 168,
             render: (v, r) => (
-              <Space>
-                <Tag>{NHAN_YCKT[v] || v}</Tag>
+              <Space
+                direction="vertical"
+                size={2}
+                style={{ maxWidth: '100%' }}
+              >
+                <Tag style={{ margin: 0 }}>{NHAN_YCKT[v] || v}</Tag>
                 {r.overBudget && (
-                  <Tag color="red" title="Số tiền vượt dư toán còn lại của khoản chi này">
-                    Vượt dư toán
-                  </Tag>
+                  <Tooltip title="Số tiền vượt dự toán còn lại của khoản chi này">
+                    <Tag color="red" style={{ margin: 0 }}>
+                      Vượt dự toán
+                    </Tag>
+                  </Tooltip>
                 )}
               </Space>
             ),
           },
           {
-            title: 'Tải báo cáo',
-            width: 120,
-            align: 'center',
-            render: (_, r) => (
-              <Tooltip
-                title={
-                  r.attachments?.length
-                    ? 'Tải chứng từ đính kèm'
-                    : 'Biểu mẫu BM.07 sẽ bổ sung sau'
-                }
-              >
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  onClick={() => taiBaoCao(r)}
+            title: 'Minh chứng',
+            width: 280,
+            ellipsis: false,
+            render: (_, r) => {
+              const files = r.attachments || [];
+              if (!files.length) {
+                return <Text type="secondary">—</Text>;
+              }
+              return (
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: 18,
+                    listStyleType: 'disc',
+                  }}
                 >
-                  Tải về
-                </Button>
-              </Tooltip>
-            ),
+                  {files.map((f) => (
+                    <li key={f.fileUrl || f.fileName} style={{ marginBottom: 2 }}>
+                      {f.fileUrl ? (
+                        <a
+                          href={f.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={f.fileName}
+                          style={{ wordBreak: 'break-all' }}
+                        >
+                          {f.fileName || 'Tệp đính kèm'}
+                        </a>
+                      ) : (
+                        <Text type="secondary">{f.fileName || '—'}</Text>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              );
+            },
           },
           {
             title: 'Thao tác',
-            width: 300,
+            width: 160,
             render: (_, r) => {
               const nhapHoacBs =
                 r.status === 'YCKT_DRAFT' || r.status === 'YCKT_BS';
               return (
-                <Space wrap>
+                <Space direction="vertical" size={0}>
                   {nhapHoacBs && (
                     <>
                       {vaiTro.canCnnv ? (
@@ -773,9 +796,22 @@ export function TabPhieuChi({
                     Số tài khoản nhận
                   </Space>
                 }
-                rules={[{ required: true, message: 'Nhập số tài khoản' }]}
+                rules={[
+                  { required: true, message: 'Nhập số tài khoản' },
+                  {
+                    pattern: /^\d+$/,
+                    message: 'Số tài khoản chỉ gồm chữ số',
+                  },
+                ]}
+                getValueFromEvent={(e) =>
+                  String(e?.target?.value ?? '').replace(/\D/g, '')
+                }
               >
-                <Input placeholder="Số tài khoản thụ hưởng" />
+                <Input
+                  placeholder="Chỉ nhập số"
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>

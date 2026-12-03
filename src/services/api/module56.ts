@@ -238,7 +238,13 @@ export type HoSoCuoiKy = {
     briefPagesOk: boolean;
     resultVi: string | null;
     resultEn: string | null;
-    products: { name: string; fileUrl?: string | null; link?: string | null }[];
+    products: {
+      name: string;
+      fileUrl?: string | null;
+      link?: string | null;
+      /** Nhiều file minh chứng (Module 5 hồ sơ KQNV) */
+      files?: TepModule56[];
+    }[];
     councilFile: TepModule56 | null;
     publicationsNote: string | null;
     pkhNote: string | null;
@@ -547,32 +553,6 @@ export function bghDieuChinh(
   body: { accept: boolean; note?: string },
 ) {
   return post(`/api/module56/adjustments/${id}/bgh`, body);
-}
-
-export type ThanhTuu = {
-  outlineId: number;
-  code: string;
-  title: string;
-  ownerId: number;
-  ownerName: string;
-  ownerUnit?: string | null;
-  budget?: number | null;
-  classification?: string | null;
-  completedAt?: string | null;
-  members: {
-    fullName: string;
-    role: string;
-    profileId?: number | null;
-    departmentId?: number | null;
-  }[];
-};
-
-export function danhSachThanhTuu(params?: {
-  year?: number;
-  userId?: number;
-  departmentId?: number;
-}) {
-  return get<ApiResponse<ThanhTuu[]>>('/api/module56/achievements', params);
 }
 
 export function moLaiBienBanCuoiKy(outlineId: number, reason: string) {

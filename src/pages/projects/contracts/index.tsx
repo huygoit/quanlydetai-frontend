@@ -3,7 +3,7 @@
  */
 import {
   downloadProjectContract,
-  PROJECT_CONTRACT_STATUS_MAP,
+  nhanTrangThaiHopDong,
   queryProjectContracts,
   type ProjectContract,
   type ProjectContractStatus,
@@ -86,9 +86,11 @@ const ProjectContractsPage: React.FC = () => {
         HOP_DONG_DA_KY: { text: 'Đã ký' },
       },
       render: (_, r) => {
-        const m =
-          PROJECT_CONTRACT_STATUS_MAP[r.status as ProjectContractStatus];
-        return m ? <Tag color={m.color}>{m.text}</Tag> : r.status;
+        const m = nhanTrangThaiHopDong(
+          r.status as ProjectContractStatus,
+          r.cnnv_confirmed_at,
+        );
+        return <Tag color={m.color}>{m.text}</Tag>;
       },
     },
     {

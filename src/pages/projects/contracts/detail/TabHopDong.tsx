@@ -9,7 +9,7 @@ import {
   downloadProjectContract,
   generateProjectContract,
   getProjectContractFlow,
-  PROJECT_CONTRACT_STATUS_MAP,
+  nhanTrangThaiHopDong,
   saveContractDraftForm,
   submitContractBgh,
   submitContractCnnv,
@@ -197,11 +197,13 @@ export function TabHopDong({
   const wf = data?.workflow;
   const roles = data?.roles;
   const status = data?.status as ProjectContractStatus | undefined;
-  const stMap = status ? PROJECT_CONTRACT_STATUS_MAP[status] : null;
+  const stMap = nhanTrangThaiHopDong(status, wf?.cnnvConfirmedAt);
   const buoc =
     status === 'HOP_DONG_CHO_PHAT_HANH'
       ? BUOC.length - 1
-      : BUOC.findIndex((b) => b.key === status);
+      : status === 'HOP_DONG_CHO_CNNV' && wf?.cnnvConfirmedAt
+        ? BUOC.findIndex((b) => b.key === 'HOP_DONG_CHO_KY') // CNNV xong → highlight bước chờ BGH
+        : BUOC.findIndex((b) => b.key === status);
   const canEdit = !!roles?.canManage && !!data?.canEditDraft;
 
   const chay = async (viec: () => Promise<unknown>, ok: string) => {

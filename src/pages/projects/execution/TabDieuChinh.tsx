@@ -7,7 +7,7 @@ import {
   type AcademicTitleKey,
   type DegreeKey,
 } from '@/constants/scientificProfileCatalog';
-import { NHAN_BCTD, NHAN_DC } from '@/constants/module56';
+import { HAN_FILE, NHAN_BCTD, NHAN_DC } from '@/constants/module56';
 import {
   bghDieuChinh,
   dsDieuChinh,
@@ -655,10 +655,51 @@ export function TabDieuChinh({
               ),
           },
           {
+            title: 'Minh chứng',
+            width: 280,
+            ellipsis: false,
+            render: (_, r) => {
+              const files = r.evidenceAttachments || [];
+              if (!files.length) {
+                return <Text type="secondary">—</Text>;
+              }
+              return (
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: 18,
+                    listStyleType: 'disc',
+                  }}
+                >
+                  {files.map((f, i) => (
+                    <li
+                      key={`${f.fileUrl || f.fileName}-${i}`}
+                      style={{ marginBottom: 2 }}
+                    >
+                      {f.fileUrl ? (
+                        <a
+                          href={resolvePublicAssetUrl(f.fileUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={f.fileName}
+                          style={{ wordBreak: 'break-all' }}
+                        >
+                          {f.fileName || 'Tệp đính kèm'}
+                        </a>
+                      ) : (
+                        <Text type="secondary">{f.fileName || '—'}</Text>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              );
+            },
+          },
+          {
             title: 'Thao tác',
-            width: 200,
+            width: 160,
             render: (_, r) => (
-              <Space wrap>
+              <Space direction="vertical" size={0}>
                 <a onClick={() => setXemPhieu(r)}>
                   <EyeOutlined /> Xem
                 </a>
@@ -995,7 +1036,7 @@ export function TabDieuChinh({
                 <Text strong>File minh chứng</Text>
               </div>
               <ChonTep
-                maxBytes={20 * 1024 * 1024}
+                maxBytes={HAN_FILE.tomTat}
                 nhan="Tải file minh chứng"
                 onCo={(t) => setTepMinhChung((prev) => [...prev, t])}
               />

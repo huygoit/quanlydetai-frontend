@@ -192,8 +192,6 @@ export default function access(initialState: AccessInitialState | undefined) {
     canViewMyOutlines: canUsePersonalWorkspace,
     /** Link thuyết minh: người theo dõi xem được, API chặn nếu không có quyền */
     canOpenOutlineForm: !!currentUser,
-    /** Danh sách nhiệm vụ đã hoàn thành. Người không có quyền xem rộng chỉ thấy của mình. */
-    canViewAchievements: !!currentUser,
     canUnitReviewProjectProposal: has(PERM.project.unit_review),
     /** Hàng chờ hồ sơ đăng ký: trưởng đơn vị xử lý, PKH xem đơn đã chuyển */
     canOpenRegistrationQueue:

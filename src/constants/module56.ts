@@ -16,7 +16,8 @@ export const MUC_MUA_SAM = [...KHOAN_CHI_MUA_SAM];
 
 export const HAN_FILE = {
   phieu: 10 * 1024 * 1024,
-  tienDo: 50 * 1024 * 1024,
+  /** File / tổng minh chứng (tiến độ, điều chỉnh, hồ sơ…) */
+  tienDo: 30 * 1024 * 1024,
   tomTat: 30 * 1024 * 1024,
   tomTatNgan: 10 * 1024 * 1024,
 };

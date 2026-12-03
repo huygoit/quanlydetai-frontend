@@ -34,6 +34,9 @@ export interface ProjectContract {
   generated_by?: number | null;
   generated_at?: string | null;
   note?: string | null;
+  /** Có khi CNNV đã xác nhận nhưng PKH chưa trình BGH (status vẫn CHO_CNNV) */
+  cnnv_confirmed_at?: string | null;
+  cnnv_confirmed_by?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
   roles?: { canManage?: boolean };
@@ -60,6 +63,23 @@ export const PROJECT_CONTRACT_STATUS_MAP: Record<
   HOP_DONG_DA_KY: { text: 'Đã ký', color: 'cyan' },
   DANG_THUC_HIEN: { text: 'Đang thực hiện', color: 'success' },
 };
+
+/**
+ * Nhãn trạng thái HĐ — sau khi CNNV xác nhận vẫn ở HOP_DONG_CHO_CNNV
+ * (chờ PKH trình BGH), không được hiện «Chờ CNNV xác nhận».
+ */
+export function nhanTrangThaiHopDong(
+  status: ProjectContractStatus | string | null | undefined,
+  cnnvConfirmedAt?: string | null,
+): { text: string; color: string } {
+  if (status === 'HOP_DONG_CHO_CNNV' && cnnvConfirmedAt) {
+    return { text: 'CNNV đã xác nhận — chờ trình BGH', color: 'cyan' };
+  }
+  const m = status
+    ? PROJECT_CONTRACT_STATUS_MAP[status as ProjectContractStatus]
+    : null;
+  return m || { text: String(status || '—'), color: 'default' };
+}
 
 export type ContractWorkflow = {
   returnReason: string | null;
