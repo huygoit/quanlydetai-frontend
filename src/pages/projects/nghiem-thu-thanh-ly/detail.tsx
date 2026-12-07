@@ -1,11 +1,7 @@
 /**
  * Nghiệm thu, thanh lý — từ Hồ sơ đề nghị ĐGKQNV đến Thanh lý.
  */
-import {
-  NHAN_TRIEN_KHAI,
-  ST_CHINH_SUA,
-  ST_CHO_QUYET_TOAN,
-} from '@/constants/module56';
+import { NHAN_TRIEN_KHAI } from '@/constants/module56';
 import { ModalThanhLapHoiDongDgck } from '@/pages/projects/contracts/detail/ModalThanhLapHoiDongDgck';
 import { TabHoSoDeNghiKQNV } from '@/pages/projects/contracts/detail/TabHoSoDeNghiKQNV';
 import { TabCuoiKy, type PhanCuoiKy } from '@/pages/projects/execution/TabCuoiKy';
@@ -108,27 +104,6 @@ function moHoiDong(st?: string | null) {
     'NT_KHONG_DAT',
     'DGCK_DINH_CHI',
   ].includes(String(st || ''));
-}
-
-/** Mở tab giải trình khi đang bổ sung, hoặc sau đó để xem lại hồ sơ đã nộp. */
-function moGiaiTrinh(st?: string | null) {
-  const s = String(st || '');
-  return (
-    ST_CHINH_SUA.includes(s) ||
-    ST_CHO_QUYET_TOAN.includes(s) ||
-    ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(s)
-  );
-}
-
-function moQuyetToan(st?: string | null) {
-  return (
-    ST_CHO_QUYET_TOAN.includes(String(st || '')) ||
-    ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(String(st || ''))
-  );
-}
-
-function moThanhLy(st?: string | null) {
-  return ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(String(st || ''));
 }
 
 const NghiemThuThanhLyDetailPage: React.FC = () => {
@@ -234,9 +209,18 @@ const NghiemThuThanhLyDetailPage: React.FC = () => {
   const sanPham = (outline?.expectedProducts || []).map((p) => p.name);
   const ketThuc = outline?.endDate;
 
+  /** Sau xếp loại / giải trình: refresh flow + outline để mở đúng tab Quyết toán */
   const refreshCuoiKy = (t: string) => {
     if (t) message.success(t);
-    if (outlineId) void taiOutline(outlineId);
+    if (!idHopLe) return;
+    void getProjectContractFlow(contractId)
+      .then(async (res) => {
+        setFlow(res.data);
+        await taiOutline(res.data.project_outline_id);
+      })
+      .catch(() => {
+        if (outlineId) void taiOutline(outlineId);
+      });
   };
 
   const panelCuoi = (phan: PhanCuoiKy) =>
@@ -347,8 +331,9 @@ const NghiemThuThanhLyDetailPage: React.FC = () => {
                 key: 'giaitrinh',
                 label: nhanTab(<FormOutlined />, 'Hồ sơ giải trình'),
                 children: (
+                  // Không chặn ngoài bằng outline cũ — TabCuoiKy tự gate theo hs mới
                   <TabKhoa
-                    mo={daMoTrienKhai && moGiaiTrinh(stTrienKhai)}
+                    mo={daMoTrienKhai}
                     tieuDe="Chưa cần giải trình"
                     moTa="Tab này mở khi xếp loại cần bổ sung, hoặc để xem lại sau khi đã nộp."
                   >
@@ -360,8 +345,9 @@ const NghiemThuThanhLyDetailPage: React.FC = () => {
                 key: 'quyettoan',
                 label: nhanTab(<BankOutlined />, 'Quyết toán'),
                 children: (
+                  // Sau «Đạt» status đã đổi trên BE; nếu chỉ gate theo outline cũ sẽ báo sai «Chưa mở»
                   <TabKhoa
-                    mo={daMoTrienKhai && moQuyetToan(stTrienKhai)}
+                    mo={daMoTrienKhai}
                     tieuDe="Chưa mở quyết toán"
                     moTa="Mở khi đánh giá đạt, hoặc sau khi xác nhận giải trình."
                   >
@@ -374,7 +360,7 @@ const NghiemThuThanhLyDetailPage: React.FC = () => {
                 label: nhanTab(<FileDoneOutlined />, 'Thanh lý hợp đồng'),
                 children: (
                   <TabKhoa
-                    mo={daMoTrienKhai && moThanhLy(stTrienKhai)}
+                    mo={daMoTrienKhai}
                     tieuDe="Chưa mở thanh lý"
                     moTa="Mở sau khi quyết toán hoàn tất."
                   >

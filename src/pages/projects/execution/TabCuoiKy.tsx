@@ -1002,9 +1002,11 @@ export function TabCuoiKy({
       'DGCK_KHONG_DAT',
       'NT_KHONG_DAT',
     ].includes(String(st));
+  // Đạt yêu cầu (đã khóa BB) hoặc đã qua giải trình → chờ / đang quyết toán
   const stQuyetToan =
     ST_CHO_QUYET_TOAN.includes(String(st)) ||
-    ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(String(st));
+    ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(String(st)) ||
+    (!!hs.minutesLocked && hs.classification === 'DAT_YEU_CAU');
   const stThanhLy = ['DGCK_CHO_THANH_LY', 'HOAN_THANH'].includes(String(st));
 
   return (
@@ -1079,7 +1081,10 @@ export function TabCuoiKy({
                   outlineId={outlineId}
                   members={hs.council.members}
                   ten={products.map((p) => p.name)}
-                  onXong={tai}
+                  onXong={() => {
+                    // Tải lại hs + báo parent refresh outline (mở tab Quyết toán)
+                    void tai().then(() => onXong('Đã lưu biên bản'));
+                  }}
                 />
               </Card>
             )}
@@ -1100,7 +1105,11 @@ export function TabCuoiKy({
                     type="primary"
                     onClick={() =>
                       quyetDinhKhongDat(outlineId, true)
-                        .then(tai)
+                        .then(() =>
+                          tai().then(() =>
+                            onXong('Đã chuyển chỉnh sửa / hoàn thiện'),
+                          ),
+                        )
                         .catch((e) => message.error(bao(e)))
                     }
                   >
@@ -1110,7 +1119,9 @@ export function TabCuoiKy({
                     danger
                     onClick={() =>
                       quyetDinhKhongDat(outlineId, false)
-                        .then(tai)
+                        .then(() =>
+                          tai().then(() => onXong('Đã đình chỉ nhiệm vụ')),
+                        )
                         .catch((e) => message.error(bao(e)))
                     }
                   >
@@ -1153,7 +1164,10 @@ export function TabCuoiKy({
             vaiTro={vaiTro}
             toiRole={toi?.role}
             outlineId={outlineId}
-            onXong={tai}
+            onXong={() => {
+              // Sau xác nhận Chủ tịch → NT_CHO_QUYETTOAN: cần refresh outline ở parent
+              void tai().then(() => onXong(''));
+            }}
           />
         </Card>
       )}
