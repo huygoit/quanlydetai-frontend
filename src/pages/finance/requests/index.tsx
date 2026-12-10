@@ -11,7 +11,7 @@ import {
 } from '@/services/api/projectOutlines';
 import type { ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
-import { history } from '@umijs/max';
+import { history, useAccess } from '@umijs/max';
 import { Alert, Button, Space, Tag, Typography } from 'antd';
 
 function hopDongConHieuLuc(r: ProjectOutline) {
@@ -22,6 +22,9 @@ function hopDongConHieuLuc(r: ProjectOutline) {
 }
 
 const FinanceRequestsPage: React.FC = () => {
+  const access = useAccess();
+  const laKeToan = !!access.canConfirmOutlineBudget || !!access.canViewFinance;
+
   const columns: ProColumns<ProjectOutline>[] = [
     {
       title: 'Mã',
@@ -70,6 +73,23 @@ const FinanceRequestsPage: React.FC = () => {
       width: 260,
       render: (_, r) => {
         if (r.executionStatus === 'DANG_THUC_HIEN') {
+          if (laKeToan) {
+            return (
+              <Button
+                type="primary"
+                size="small"
+                onClick={() =>
+                  history.push(
+                    r.activeContractId
+                      ? `/projects/contracts/${r.activeContractId}?tab=tamung`
+                      : `/projects/execution/${r.id}?tab=chi`,
+                  )
+                }
+              >
+                Xem / thanh toán tạm ứng
+              </Button>
+            );
+          }
           return (
             <Button
               type="primary"

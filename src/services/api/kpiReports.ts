@@ -62,6 +62,30 @@ export const getNckhHoursReport = (params: NckhReportPeriodParams) =>
     buildReportQuery(params),
   ) as Promise<ApiResponse<NckhHoursReport>>;
 
+/** Xuất Excel giờ NCKH theo đúng bộ lọc kỳ + đơn vị đang xem */
+export async function exportNckhHoursReportExcel(
+  params: NckhReportPeriodParams,
+): Promise<Blob> {
+  const { getToken, API_BASE_URL } = await import('../request');
+  const token = getToken();
+  const q = new URLSearchParams(buildReportQuery(params));
+  const url = `${API_BASE_URL}/api/kpis/nckh-hours-report/export-excel?${q.toString()}`;
+  const res = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    let msg = 'Xuất Excel thất bại';
+    try {
+      const j = await res.json();
+      msg = j?.message || msg;
+    } catch {
+      /* bỏ qua */
+    }
+    throw new Error(msg);
+  }
+  return res.blob();
+}
+
 /** Node cột header báo cáo (L1/L2/L3 đã chọn). */
 export interface NckhDataColumnNode {
   id: number;
@@ -140,6 +164,33 @@ export async function exportNckhDataReportExcel(
   const url = `${API_BASE_URL}/api/kpis/nckh-data-report/export-excel?${q.toString()}`;
   const res = await fetch(url, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    let msg = 'Xuất Excel thất bại';
+    try {
+      const j = await res.json();
+      msg = j?.message || msg;
+    } catch {
+      /* bỏ qua */
+    }
+    throw new Error(msg);
+  }
+  return res.blob();
+}
+
+/** Xuất file .xlsx thật từ payload báo cáo NCKH đã tải sẵn trên trang (tránh timeout 504) */
+export async function exportNckhDataReportExcelFromData(
+  report: NckhDataReport,
+): Promise<Blob> {
+  const { getToken, API_BASE_URL } = await import('../request');
+  const token = getToken();
+  const res = await fetch(`${API_BASE_URL}/api/kpis/nckh-data-report/export-excel`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(report),
   });
   if (!res.ok) {
     let msg = 'Xuất Excel thất bại';

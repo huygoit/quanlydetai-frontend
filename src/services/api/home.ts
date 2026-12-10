@@ -183,11 +183,19 @@ export interface HomeOverviewData {
 
 // API Functions
 
+export interface HomeFilterParams {
+  year?: number;
+  academicYear?: string;
+  department?: string;
+}
+
 /**
  * Lấy KPI summary theo role
  */
-export async function fetchHomeSummary(): Promise<ApiResponse<HomeSummaryCard[]>> {
-  return get<ApiResponse<HomeSummaryCard[]>>('/api/home/summary');
+export async function fetchHomeSummary(
+  params?: HomeFilterParams,
+): Promise<ApiResponse<HomeSummaryCard[]>> {
+  return get<ApiResponse<HomeSummaryCard[]>>('/api/home/summary', params);
 }
 
 /**
@@ -242,29 +250,37 @@ export async function fetchDelayedProjects(): Promise<ApiResponse<HomeProjectSho
 /**
  * Lấy dữ liệu biểu đồ (LANH_DAO)
  */
-export async function fetchHomeCharts(): Promise<ApiResponse<HomeCharts>> {
-  return get<ApiResponse<HomeCharts>>('/api/home/charts');
+export async function fetchHomeCharts(
+  params?: HomeFilterParams,
+): Promise<ApiResponse<HomeCharts>> {
+  return get<ApiResponse<HomeCharts>>('/api/home/charts', params);
 }
 
 /**
  * Lấy top đề tài (LANH_DAO)
  */
-export async function fetchTopProjects(): Promise<ApiResponse<TopProjectItem[]>> {
-  return get<ApiResponse<TopProjectItem[]>>('/api/home/top-projects');
+export async function fetchTopProjects(
+  params?: HomeFilterParams,
+): Promise<ApiResponse<TopProjectItem[]>> {
+  return get<ApiResponse<TopProjectItem[]>>('/api/home/top-projects', params);
 }
 
 /**
  * Lấy top nhà nghiên cứu (LANH_DAO)
  */
-export async function fetchTopResearchers(): Promise<ApiResponse<TopResearcherItem[]>> {
-  return get<ApiResponse<TopResearcherItem[]>>('/api/home/top-researchers');
+export async function fetchTopResearchers(
+  params?: HomeFilterParams,
+): Promise<ApiResponse<TopResearcherItem[]>> {
+  return get<ApiResponse<TopResearcherItem[]>>('/api/home/top-researchers', params);
 }
 
 /**
  * Lấy cảnh báo (LANH_DAO)
  */
-export async function fetchWarnings(): Promise<ApiResponse<WarningItem[]>> {
-  return get<ApiResponse<WarningItem[]>>('/api/home/warnings');
+export async function fetchWarnings(
+  params?: HomeFilterParams,
+): Promise<ApiResponse<WarningItem[]>> {
+  return get<ApiResponse<WarningItem[]>>('/api/home/warnings', params);
 }
 
 /**

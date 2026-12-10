@@ -29,7 +29,7 @@ import { createIntl, ProConfigProvider } from '@ant-design/pro-components';
 import viVNPro from '@ant-design/pro-provider/es/locale/vi_VN';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { history, Link } from '@umijs/max';
-import { Avatar, Badge, ConfigProvider, Dropdown, message, Space } from 'antd';
+import { Avatar, Badge, Button, ConfigProvider, Dropdown, message, Result, Space } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import './global.less';
 
@@ -208,6 +208,14 @@ const handleLogout = async () => {
   }
 };
 
+/** Các đường dẫn công khai không yêu cầu JWT */
+const PUBLIC_PATHS = new Set(['/login', '/register', '/projects', '/portal']);
+
+function laDuongDanCongKhai(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return PUBLIC_PATHS.has(normalized);
+}
+
 /**
  * getInitialState - Load user info khi app khởi động
  * Kiểm tra token và fetch user từ API
@@ -216,9 +224,9 @@ export async function getInitialState(): Promise<InitialState> {
   const { pathname } = history.location;
   const token = getToken();
 
-  // Nếu không có token và không phải trang login/register -> redirect
+  // Nếu không có token và không phải trang công khai -> redirect sang /login
   if (!token) {
-    if (pathname !== '/login' && pathname !== '/register') {
+    if (!laDuongDanCongKhai(pathname)) {
       history.push('/login');
     }
     return { currentUser: undefined };
@@ -294,7 +302,7 @@ export async function getInitialState(): Promise<InitialState> {
     }
   }
 
-  if (pathname !== '/login') {
+  if (!laDuongDanCongKhai(pathname)) {
     history.push('/login');
   }
   return { currentUser: undefined };
@@ -411,6 +419,31 @@ export const layout: RunTimeLayoutConfig = ({ initialState }) => {
     contentWidth: 'Fluid',
     fixedHeader: true,
     splitMenus: false,
+    // Việt hóa trang 403 / 404 mặc định của Umi Layout (thay thế tiếng Trung)
+    unAccessible: (
+      <Result
+        status="403"
+        title="403"
+        subTitle="Xin lỗi, bạn không có quyền truy cập trang này."
+        extra={
+          <Button type="primary" onClick={() => history.push('/home')}>
+            Về trang chủ
+          </Button>
+        }
+      />
+    ),
+    noFound: (
+      <Result
+        status="404"
+        title="404"
+        subTitle="Xin lỗi, trang bạn truy cập không tồn tại."
+        extra={
+          <Button type="primary" onClick={() => history.push('/home')}>
+            Về trang chủ
+          </Button>
+        }
+      />
+    ),
     menu: {
       locale: false,
       defaultOpenAll: false,

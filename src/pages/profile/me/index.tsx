@@ -109,8 +109,10 @@ import { downloadFromUrl } from '@/utils/download';
 import { resolvePublicAssetUrl } from '@/utils/publicAssetUrl';
 import { laDuongDanAnhChungChi, laDuongDanPdfChungChi } from '@/utils/certificatePreview';
 import {
-  CO_QUAN_CONG_TAC_OPTIONS,
+  CO_QUAN_CONG_TAC_CO_KHAC_OPTIONS,
+  CO_QUAN_KHAC_VALUE,
   gopGiaTriHienCo,
+  laDonViTrongDhdn,
   loadProfileKhoaPhongBanOptions,
   type DonViSelectOption,
 } from '@/utils/profileDepartmentOptions';
@@ -1506,7 +1508,24 @@ const MyProfilePage: React.FC = () => {
 
     setSaving(true);
     try {
-      const { department: _boMonBo, ...phanConLai } = values;
+      const {
+        department: _boMonBo,
+        organizationOther,
+        ...phanConLai
+      } = values;
+      // Nếu chọn "Đơn vị khác" → gửi organizationId = 'OTHER' và tên đơn vị tự nhập
+      if (phanConLai.organization === CO_QUAN_KHAC_VALUE) {
+        const tenKhac = String(organizationOther || '').trim();
+        if (!tenKhac) {
+          message.error('Vui lòng nhập tên cơ quan công tác (ngoài ĐHĐN).');
+          setSaving(false);
+          return;
+        }
+        phanConLai.organization = tenKhac;
+        phanConLai.organizationId = 'OTHER';
+      } else {
+        delete phanConLai.organizationId;
+      }
       const result = await updateMyProfile({
         ...chuanHoaPayloadTruocKhiLuuProfile(phanConLai),
         department: '',
@@ -2023,7 +2042,17 @@ const MyProfilePage: React.FC = () => {
                   ),
                   children: (
                     <ProForm
-                      initialValues={profile}
+                      initialValues={{
+                        ...profile,
+                        organization:
+                          profile.organization && !laDonViTrongDhdn(profile.organization)
+                            ? CO_QUAN_KHAC_VALUE
+                            : profile.organization,
+                        organizationOther:
+                          profile.organization && !laDonViTrongDhdn(profile.organization)
+                            ? profile.organization
+                            : undefined,
+                      }}
                       onFinish={handleSaveDraft}
                       submitter={false}
                       layout="vertical"
@@ -2063,16 +2092,31 @@ const MyProfilePage: React.FC = () => {
                               name="organization"
                               label="Cơ quan công tác"
                               rules={[{ required: true, message: 'Vui lòng chọn cơ quan công tác' }]}
-                              options={gopGiaTriHienCo(
-                                CO_QUAN_CONG_TAC_OPTIONS,
-                                profile.organization,
-                              )}
+                              options={CO_QUAN_CONG_TAC_CO_KHAC_OPTIONS}
                               showSearch
                               fieldProps={{
                                 optionFilterProp: 'label',
-                                placeholder: 'Chọn cơ quan công tác (ĐHĐN)',
+                                placeholder: 'Chọn cơ quan công tác (ĐHĐN hoặc Đơn vị khác)',
                               }}
                             />
+                            <ProFormDependency name={['organization']}>
+                              {({ organization }) =>
+                                organization === CO_QUAN_KHAC_VALUE ? (
+                                  <ProFormText
+                                    name="organizationOther"
+                                    label="Tên cơ quan công tác (ngoài ĐHĐN)"
+                                    placeholder="Nhập tên cơ quan / trường / viện ngoài ĐHĐN..."
+                                    rules={[
+                                      {
+                                        required: true,
+                                        message: 'Vui lòng nhập tên cơ quan công tác',
+                                      },
+                                    ]}
+                                    fieldProps={{ maxLength: 255 }}
+                                  />
+                                ) : null
+                              }
+                            </ProFormDependency>
                           </Col>
                           <Col xs={24} md={8}>
                             <ProFormDatePicker

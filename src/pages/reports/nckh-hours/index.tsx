@@ -3,10 +3,16 @@
  * Lọc theo khoảng ngày xuất bản (cùng bộ lọc /research-outputs/all) + đơn vị.
  */
 import { PageContainer } from '@ant-design/pro-components';
-import { Button, Card, Empty, Select, Space, Spin, message } from 'antd';
-import { PrinterOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Button, Card, Empty, Select, Space, Spin, Tooltip, message } from 'antd';
+import { DownloadOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
-import { getNckhHoursReport, NckhHoursReport } from '@/services/api/kpiReports';
+import {
+  exportNckhHoursReportExcel,
+  getNckhHoursReport,
+  NckhHoursReport,
+} from '@/services/api/kpiReports';
+import { downloadBlob } from '@/utils/download';
 import ReportPeriodFilters, {
   nhanKhoangKyTuState,
   stateThanhQueryBaoCao,
@@ -23,6 +29,19 @@ const NckhHoursReportPage: React.FC = () => {
   const [faculty, setFaculty] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<NckhHoursReport | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const blob = await exportNckhHoursReportExcel(stateThanhQueryBaoCao(periodFilter, faculty));
+      downloadBlob(blob, `thong_ke_gio_nckh_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`);
+    } catch (e: any) {
+      message.error(e?.message || 'Xuất Excel thất bại');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const fetchReport = async (period: ReportPeriodFilterState, fac?: string) => {
     setLoading(true);
@@ -62,8 +81,20 @@ const NckhHoursReportPage: React.FC = () => {
       header={{
         title: 'Thống kê giờ NCKH',
         breadcrumb: {},
-        extra: [
-          <Space key="controls" wrap>
+      }}
+    >
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <Space wrap size={8}>
             <Select
               value={faculty}
               placeholder="Chọn đơn vị"
@@ -72,7 +103,7 @@ const NckhHoursReportPage: React.FC = () => {
                 fetchReport(periodFilter, val);
               }}
               options={facultyOptions}
-              style={{ width: 280 }}
+              style={{ width: 260 }}
               showSearch
             />
             <ReportPeriodFilters
@@ -80,8 +111,21 @@ const NckhHoursReportPage: React.FC = () => {
               onChange={setPeriodFilter}
               onApply={(next) => fetchReport(next, faculty)}
             />
-            <Button icon={<ReloadOutlined />} onClick={() => fetchReport(periodFilter, faculty)}>
-              Tải lại
+          </Space>
+          <Space wrap size={8}>
+            <Tooltip title="Tải lại">
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={() => fetchReport(periodFilter, faculty)}
+              />
+            </Tooltip>
+            <Button
+              icon={<DownloadOutlined />}
+              disabled={!hasData}
+              loading={exporting}
+              onClick={() => void handleExportExcel()}
+            >
+              Xuất Excel
             </Button>
             <Button
               type="primary"
@@ -91,11 +135,8 @@ const NckhHoursReportPage: React.FC = () => {
             >
               In / Lưu PDF
             </Button>
-          </Space>,
-        ],
-      }}
-    >
-      <Card>
+          </Space>
+        </div>
         <Spin spinning={loading}>
           {!hasData && !loading ? (
             <Empty

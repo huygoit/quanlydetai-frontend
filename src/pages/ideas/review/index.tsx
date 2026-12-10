@@ -10,7 +10,7 @@
  */
 import { PageContainer, ProTable, ModalForm, ProFormSelect, ProFormTextArea } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { Badge, Button, Card, Drawer, Descriptions, Space, Tag, Typography, message, Popconfirm, Alert, Tabs, Steps, Row, Col, Statistic, Progress, Divider } from 'antd';
+import { Badge, Button, Card, Drawer, Descriptions, Space, Tag, Typography, message, Popconfirm, Alert, Tabs, Steps, Row, Col, Statistic, Progress, Divider, Segmented, Spin } from 'antd';
 import { 
   AuditOutlined, 
   CheckCircleOutlined, 
@@ -19,8 +19,12 @@ import {
   PlayCircleOutlined,
   LinkOutlined,
   TrophyOutlined,
+  DownloadOutlined,
+  AppstoreOutlined,
+  TableOutlined,
+  FileAddOutlined,
 } from '@ant-design/icons';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import dayjs from 'dayjs';
 import { useAccess, history, useLocation } from '@umijs/max';
 import {
@@ -29,12 +33,16 @@ import {
   approveInternalIdea,
   approveOrderIdea,
   rejectIdea,
+  exportOrderIdeasExcel,
+  inviteIdeaToOutline,
   IDEA_STATUS_MAP,
   IDEA_PRIORITY_MAP,
   type Idea,
   type IdeaStatus,
   type IdeaPriority,
 } from '@/services/api/ideas';
+import IdeaCommentsPanel from '../components/IdeaCommentsPanel';
+import IdeaKanbanBoard from '../components/IdeaKanbanBoard';
 import {
   getSessionResults,
   SCORING_CRITERIA,
@@ -99,6 +107,69 @@ const IdeaReviewPage: React.FC = () => {
   const [unitOptions, setUnitOptions] = useState<SelectOption[]>([]);
   const [fieldOptions, setFieldOptions] = useState<SelectOption[]>([]);
   const [levelMeta, setLevelMeta] = useState<Record<string, LevelMeta>>({});
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [kanbanIdeas, setKanbanIdeas] = useState<Idea[]>([]);
+  const [kanbanLoading, setKanbanLoading] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [invitingId, setInvitingId] = useState<number | null>(null);
+
+  const taiKanban = useCallback(async () => {
+    setKanbanLoading(true);
+    try {
+      const res = await queryIdeas({ page: 1, perPage: 200 });
+      if (res.success && Array.isArray(res.data)) {
+        setKanbanIdeas(res.data.filter((i) => i.status !== 'DRAFT'));
+      }
+    } catch {
+      message.error('Không tải được dữ liệu Kanban');
+    } finally {
+      setKanbanLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (viewMode === 'kanban') {
+      void taiKanban();
+    }
+  }, [viewMode, taiKanban]);
+
+  const handleExportOrderExcel = async () => {
+    setExportingExcel(true);
+    try {
+      await exportOrderIdeasExcel({
+        status:
+          activeTab === 'approved'
+            ? 'APPROVED_FOR_ORDER'
+            : activeTab === 'proposed'
+              ? 'PROPOSED_FOR_ORDER'
+              : 'PROPOSED_FOR_ORDER,APPROVED_FOR_ORDER',
+      });
+      message.success('Đã xuất file Excel danh mục đặt hàng');
+    } catch {
+      message.error('Xuất Excel thất bại');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
+  const handleInviteOutline = async (record: Idea) => {
+    setInvitingId(record.id);
+    try {
+      const res = await inviteIdeaToOutline(record.id);
+      if (res.success && res.data) {
+        message.success(res.message || `Đã mời thuyết minh ${res.data.outlineCode}`);
+        actionRef.current?.reload();
+        if (viewMode === 'kanban') void taiKanban();
+        history.push(`/projects/outlines/${res.data.outlineId}/edit`);
+      } else {
+        message.error(res.message || 'Không thể mời thuyết minh');
+      }
+    } catch {
+      message.error('Lỗi khi mời thuyết minh');
+    } finally {
+      setInvitingId(null);
+    }
+  };
 
   // Tải đơn vị / lĩnh vực / cấp từ danh mục
   useEffect(() => {
@@ -352,6 +423,18 @@ const IdeaReviewPage: React.FC = () => {
         return (
           <Space direction="vertical" size={0}>
             <Badge status={status.color as any} text={status.text} />
+            {record.status === 'APPROVED_FOR_ORDER' && (
+              <Button
+                type="link"
+                size="small"
+                icon={<FileAddOutlined />}
+                loading={invitingId === record.id}
+                style={{ paddingInline: 0, height: 'auto' }}
+                onClick={() => void handleInviteOutline(record)}
+              >
+                Mời thuyết minh
+              </Button>
+            )}
             {record.status === 'APPROVED_FOR_ORDER' && record.linkedProposalId ? (
               <Button
                 type="link"
@@ -493,6 +576,25 @@ const IdeaReviewPage: React.FC = () => {
           }
           history.replace(`/ideas/review?tab=${key}`);
         }}
+        tabBarExtraContent={
+          <Space>
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exportingExcel}
+              onClick={() => void handleExportOrderExcel()}
+            >
+              Xuất Excel danh mục đặt hàng
+            </Button>
+            <Segmented
+              value={viewMode}
+              onChange={(v) => setViewMode(v as 'table' | 'kanban')}
+              options={[
+                { label: 'Bảng', value: 'table', icon: <TableOutlined /> },
+                { label: 'Kanban', value: 'kanban', icon: <AppstoreOutlined /> },
+              ]}
+            />
+          </Space>
+        }
         items={[
           { key: 'pending', label: 'Chờ xử lý' },
           { key: 'approved_internal', label: 'Đã sơ loại' },
@@ -501,7 +603,19 @@ const IdeaReviewPage: React.FC = () => {
           { key: 'rejected', label: 'Đã từ chối' },
         ]}
       />
-      
+
+      {viewMode === 'kanban' ? (
+        <Spin spinning={kanbanLoading}>
+          <IdeaKanbanBoard
+            ideas={kanbanIdeas}
+            onSelectIdea={handleView}
+            onStatusChanged={() => {
+              void taiKanban();
+              actionRef.current?.reload();
+            }}
+          />
+        </Spin>
+      ) : (
       <ProTable<Idea>
         headerTitle={
           activeTab === 'pending' ? (
@@ -593,6 +707,7 @@ const IdeaReviewPage: React.FC = () => {
           setting: true,
         }}
       />
+      )}
 
       {/* Modal từ chối */}
       <ModalForm<{ rejectedReason: string }>
@@ -630,7 +745,7 @@ const IdeaReviewPage: React.FC = () => {
       {/* Drawer xem chi tiết */}
       <Drawer
         title="Chi tiết ý tưởng"
-        width={700}
+        width="50vw"
         open={drawerVisible}
         onClose={() => setDrawerVisible(false)}
         extra={
@@ -674,10 +789,19 @@ const IdeaReviewPage: React.FC = () => {
                 Phê duyệt đặt hàng
               </Button>
             )}
+            {currentIdea?.status === 'APPROVED_FOR_ORDER' && (
+              <Button
+                type="primary"
+                icon={<FileAddOutlined />}
+                loading={invitingId === currentIdea.id}
+                onClick={() => void handleInviteOutline(currentIdea)}
+              >
+                Mời thuyết minh
+              </Button>
+            )}
             {currentIdea?.status === 'APPROVED_FOR_ORDER' &&
               !!(currentIdea?.linkedProjectId || currentIdea?.linkedProposalId) && (
               <Button
-                type="primary"
                 icon={<LinkOutlined />}
                 onClick={() => {
                   moDeXuat(currentIdea);
@@ -875,6 +999,8 @@ const IdeaReviewPage: React.FC = () => {
                 {new Date(currentIdea.updatedAt).toLocaleString('vi-VN')}
               </Descriptions.Item>
             </Descriptions>
+            <Divider />
+            <IdeaCommentsPanel ideaId={currentIdea.id} />
           </>
         )}
       </Drawer>

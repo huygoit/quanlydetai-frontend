@@ -61,6 +61,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 const { Text, Title } = Typography;
 
+/** Loại bỏ thẻ HTML thô (vd <span>...</span>) do dữ liệu copy-paste để hiển thị văn bản thuần an toàn */
+function loaiBoTheHtml(raw?: string | null): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+}
+
 const BUOC = [
   { key: 'HOP_DONG_DRAFT', title: 'Dự thảo' },
   { key: 'HOP_DONG_CHO_CNNV', title: 'CNNV' },
@@ -170,6 +179,8 @@ export function TabHopDong({
         setTongKp(Number(form.tongKinhPhi) || 0);
         const rows = (form.milestones || []).map((m, i) => ({
           ...m,
+          content: loaiBoTheHtml(m.content),
+          sanPham: loaiBoTheHtml(m.sanPham),
           id: `ms-${i}-${Date.now()}`,
           thoiGianRange: parseThoiGianRange(m.thoiGian),
         }));

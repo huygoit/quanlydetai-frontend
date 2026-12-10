@@ -15,6 +15,7 @@ import {
   Col,
   Progress,
   Row,
+  Select,
   Skeleton,
   Space,
   Tag,
@@ -39,9 +40,12 @@ import {
   WarningOutlined,
   AlertOutlined,
   ClockCircleOutlined,
+  FilterOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useModel } from '@umijs/max';
+import { loadDepartmentSelectOptions } from '@/utils/researchCatalogOptions';
 import {
   fetchHomeSummary,
   fetchHomeCharts,
@@ -536,34 +540,58 @@ const HomeForLanhDao: React.FC = () => {
   const [topResearchers, setTopResearchers] = useState<TopResearcherItem[]>([]);
   const [warnings, setWarnings] = useState<WarningItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedYear, setSelectedYear] = useState<number | undefined>(undefined);
+  const [selectedDepartment, setSelectedDepartment] = useState<string | undefined>(undefined);
+  const [departmentOptions, setDepartmentOptions] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
+
+  const currentYear = new Date().getFullYear();
+  const academicYearOptions = [
+    { label: 'Tất cả năm học', value: '' },
+    ...Array.from({ length: 5 }, (_, i) => {
+      const y = currentYear - i;
+      return { label: `Năm học ${y} - ${y + 1}`, value: String(y) };
+    }),
+  ];
 
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const [summaryRes, chartsRes, projectsRes, researchersRes, warningsRes] =
-          await Promise.all([
-            fetchHomeSummary(),
-            fetchHomeCharts(),
-            fetchTopProjects(),
-            fetchTopResearchers(),
-            fetchWarnings(),
-          ]);
-
-        if (summaryRes.success) setSummaryCards(summaryRes.data);
-        if (chartsRes.success) setCharts(chartsRes.data);
-        if (projectsRes.success) setTopProjects(projectsRes.data);
-        if (researchersRes.success) setTopResearchers(researchersRes.data);
-        if (warningsRes.success) setWarnings(warningsRes.data);
-      } catch (error) {
-        console.error('Error loading home data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
+    void loadDepartmentSelectOptions().then((opts) => {
+      setDepartmentOptions(opts.map((o) => ({ label: o.label, value: String(o.value) })));
+    });
   }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const filterParams = {
+        ...(selectedYear ? { year: selectedYear, academicYear: `${selectedYear}-${selectedYear + 1}` } : {}),
+        ...(selectedDepartment ? { department: selectedDepartment } : {}),
+      };
+      const [summaryRes, chartsRes, projectsRes, researchersRes, warningsRes] =
+        await Promise.all([
+          fetchHomeSummary(filterParams),
+          fetchHomeCharts(filterParams),
+          fetchTopProjects(filterParams),
+          fetchTopResearchers(filterParams),
+          fetchWarnings(filterParams),
+        ]);
+
+      if (summaryRes.success) setSummaryCards(summaryRes.data);
+      if (chartsRes.success) setCharts(chartsRes.data);
+      if (projectsRes.success) setTopProjects(projectsRes.data);
+      if (researchersRes.success) setTopResearchers(researchersRes.data);
+      if (warningsRes.success) setWarnings(warningsRes.data);
+    } catch (error) {
+      console.error('Error loading home data:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedYear, selectedDepartment]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   // Top Projects columns - Spec 5.3
   const topProjectColumns: ProColumns<TopProjectItem>[] = [
@@ -691,11 +719,17 @@ const HomeForLanhDao: React.FC = () => {
       loading={loading && !currentUser}
     >
       <div className={styles.container}>
-        {/* Header */}
+        {/* Header + Bộ lọc Năm học / Khoa */}
         <ProCard className={styles.headerCard} bordered={false}>
-          {loading ? (
-            <Skeleton active avatar paragraph={{ rows: 1 }} />
-          ) : (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+            }}
+          >
             <div className={styles.headerContent}>
               <Avatar
                 size={60}
@@ -706,15 +740,74 @@ const HomeForLanhDao: React.FC = () => {
                 <Title level={3} className={styles.greeting}>
                   Dashboard Lãnh đạo 👔
                 </Title>
-                <Space size={8}>
-                  <Text className={styles.roleLabel}>Tổng quan toàn hệ thống</Text>
+                <Space size={8} wrap>
+                  <Text className={styles.roleLabel}>
+                    {selectedDepartment
+                      ? `Đơn vị: ${selectedDepartment}`
+                      : 'Tổng quan toàn hệ thống'}
+                  </Text>
                   <Tag color="gold" icon={<CrownOutlined />}>
                     Lãnh đạo
                   </Tag>
+                  {selectedYear && (
+                    <Tag color="blue">
+                      Năm học {selectedYear} - {selectedYear + 1}
+                    </Tag>
+                  )}
                 </Space>
               </div>
             </div>
-          )}
+
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 12px',
+                background: 'rgba(255, 255, 255, 0.14)',
+                borderRadius: 8,
+              }}
+            >
+              <FilterOutlined style={{ color: '#fff' }} />
+              <Select
+                style={{ width: 185 }}
+                value={selectedYear ? String(selectedYear) : ''}
+                options={academicYearOptions}
+                onChange={(v) => setSelectedYear(v ? Number(v) : undefined)}
+                placeholder="Chọn năm học"
+              />
+              <Select
+                style={{ width: 230 }}
+                value={selectedDepartment || ''}
+                showSearch
+                optionFilterProp="label"
+                options={[
+                  { label: 'Tất cả khoa / đơn vị', value: '' },
+                  ...departmentOptions,
+                ]}
+                onChange={(v) => setSelectedDepartment(v || undefined)}
+                placeholder="Chọn khoa / đơn vị"
+              />
+              {(selectedYear || selectedDepartment) && (
+                <Button
+                  onClick={() => {
+                    setSelectedYear(undefined);
+                    setSelectedDepartment(undefined);
+                  }}
+                >
+                  Đặt lại
+                </Button>
+              )}
+              <Button
+                icon={<ReloadOutlined />}
+                loading={loading}
+                onClick={() => void loadData()}
+              >
+                Tải lại
+              </Button>
+            </div>
+          </div>
         </ProCard>
 
         {/* KPI Cards - Spec 5.1 */}

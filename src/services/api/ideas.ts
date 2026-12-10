@@ -1,7 +1,7 @@
 /**
  * Ideas API Service (Ngân hàng ý tưởng)
  */
-import { get, post, put, del, ApiResponse, PaginatedResponse } from '../request';
+import { get, post, put, patch, del, getToken, API_BASE_URL, ApiResponse, PaginatedResponse } from '../request';
 
 // Types
 export type ProjectLevel =
@@ -200,6 +200,98 @@ export async function createProjectFromIdea(
   }>
 > {
   return post(`/api/ideas/${id}/create-project`);
+}
+
+/** Mời thuyết minh thẳng Module 4 (Phương án A: tự tạo/duyệt Đề xuất + bản nháp Thuyết minh) */
+export async function inviteIdeaToOutline(
+  id: number
+): Promise<
+  ApiResponse<{
+    ideaId: number;
+    proposalId: number;
+    proposalCode: string;
+    outlineId: number;
+    outlineCode: string;
+    createdOutline: boolean;
+  }>
+> {
+  return post(`/api/ideas/${id}/invite-outline`);
+}
+
+/** Chuyển trạng thái tự do trên Kanban (có lý do nếu sang REJECTED) */
+export async function updateIdeaKanbanStatus(
+  id: number,
+  status: IdeaStatus,
+  reason?: string
+): Promise<ApiResponse<{ id: number; status: IdeaStatus; rejectedReason?: string | null }>> {
+  return patch(`/api/ideas/${id}/kanban-status`, { status, reason });
+}
+
+/** Xuất file Excel danh mục đặt hàng */
+export async function exportOrderIdeasExcel(params?: {
+  status?: string;
+  field?: string;
+  keyword?: string;
+  year?: number;
+}): Promise<void> {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set('status', params.status);
+  if (params?.field) qs.set('field', params.field);
+  if (params?.keyword) qs.set('keyword', params.keyword);
+  if (params?.year) qs.set('year', String(params.year));
+  const query = qs.toString() ? `?${qs.toString()}` : '';
+  const token = getToken();
+  const res = await fetch(`${API_BASE_URL}/api/ideas/export-order-excel${query}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Không thể xuất file Excel danh mục đặt hàng');
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `danh_muc_dat_hang_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export interface IdeaCommentItem {
+  id: number;
+  ideaId: number;
+  userId: number;
+  userName: string;
+  userRole: string;
+  parentId: number | null;
+  content: string;
+  createdAt: string;
+}
+
+export async function getIdeaComments(
+  ideaId: number
+): Promise<ApiResponse<IdeaCommentItem[]>> {
+  return get(`/api/ideas/${ideaId}/comments`);
+}
+
+export async function createIdeaComment(
+  ideaId: number,
+  content: string,
+  parentId?: number | null
+): Promise<ApiResponse<IdeaCommentItem>> {
+  return post(`/api/ideas/${ideaId}/comments`, {
+    content,
+    parentId: parentId ?? null,
+  });
+}
+
+export async function deleteIdeaComment(
+  ideaId: number,
+  commentId: number
+): Promise<ApiResponse<void>> {
+  return del(`/api/ideas/${ideaId}/comments/${commentId}`);
 }
 
 /**

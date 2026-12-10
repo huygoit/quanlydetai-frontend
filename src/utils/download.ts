@@ -15,7 +15,8 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
+  // Trì hoãn thu hồi URL để trình duyệt kịp ghi xong file lớn xuống đĩa
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }
 
 /**

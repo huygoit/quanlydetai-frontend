@@ -7,6 +7,7 @@ import { PageContainer, ProTable } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { Badge, Button, Card, Col, Drawer, Descriptions, Progress, Row, Space, Tag, Typography, Alert, Popconfirm, message } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined, EyeOutlined, LinkOutlined, TrophyOutlined } from '@ant-design/icons';
+import IdeaCommentsPanel from '../components/IdeaCommentsPanel';
 import { MAX_WEIGHTED_SCORE, SCORING_CRITERIA } from '@/services/api/ideaCouncil';
 import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
@@ -258,7 +259,7 @@ const IdeaListPage: React.FC = () => {
       {/* Drawer xem chi tiết */}
       <Drawer
         title="Chi tiết ý tưởng"
-        width={640}
+        width="50vw"
         open={drawerVisible}
         onClose={() => setDrawerVisible(false)}
         extra={
@@ -429,6 +430,7 @@ const IdeaListPage: React.FC = () => {
                 {new Date(currentIdea.updatedAt).toLocaleString('vi-VN')}
               </Descriptions.Item>
             </Descriptions>
+            <IdeaCommentsPanel ideaId={currentIdea.id} />
           </>
         )}
       </Drawer>

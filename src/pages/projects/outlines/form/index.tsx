@@ -698,6 +698,20 @@ const OutlineFormPage: React.FC = () => {
 
   const nopChinhThuc = () => {
     if (!outline || !editable || isRevision) return;
+    // Chặn nộp thuyết minh khi mục Văn phòng phẩm vượt 2% tổng kinh phí
+    const bm = normalizeBudgetMatrix(budgetMatrix);
+    const tongVanPhong =
+      Number(bm.STATE_LUMP?.VAN_PHONG || 0) +
+      Number(bm.STATE_NON_LUMP?.VAN_PHONG || 0) +
+      Number(bm.NON_STATE?.VAN_PHONG || 0);
+    const toiDaVanPhong = Math.round(totalDetail * 0.02);
+    if (totalDetail > 0 && tongVanPhong > toiDaVanPhong) {
+      const tyLe = ((tongVanPhong / totalDetail) * 100).toFixed(2);
+      message.error(
+        `Mục "Văn phòng phẩm, thông tin liên lạc, in ấn" (${formatVnd(tongVanPhong)}, ${tyLe}%) vượt quá giới hạn 2% tổng kinh phí (tối đa ${formatVnd(toiDaVanPhong)}).`,
+      );
+      return;
+    }
     Modal.confirm({
       title: 'Xác nhận nộp thuyết minh',
       content:
@@ -2293,27 +2307,6 @@ const OutlineFormPage: React.FC = () => {
                   forceRender: true,
                   children: (
                     <div style={{ paddingTop: 8 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: 12,
-                          marginBottom: 12,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Tag color="blue">
-                          Tổng ma trận: {formatVnd(totalDetail)}
-                        </Tag>
-                        <Tag>Đề xuất: {formatVnd(tongTheoChuThe)}</Tag>
-                        <Text type={budgetVuotDeXuat ? 'danger' : 'secondary'}>
-                          {budgetVuotDeXuat
-                            ? `Vượt đề xuất ${formatVnd(budgetDiff)} — cần chỉnh cho ≤ đề xuất`
-                            : budgetDiff < 0
-                              ? `Thấp hơn đề xuất ${formatVnd(-budgetDiff)}`
-                              : 'Khớp đề xuất'}
-                        </Text>
-                      </div>
                       <BudgetMatrixTable
                         value={budgetMatrix}
                         onChange={setBudgetMatrix}

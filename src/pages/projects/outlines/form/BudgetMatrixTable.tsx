@@ -336,44 +336,8 @@ function BudgetMatrixTable({
     return [...base, ...expenseCols];
   }, [editable]);
 
-  const stateTong = rows.find((r) => r.key === 'STATE')?.tong || 0;
-  const nonStateTong = rows.find((r) => r.key === 'NON_STATE')?.tong || 0;
-  // Cảnh báo khi dòng ma trận lớn hơn nguồn đề xuất tương ứng
-  const lechState = stateBudgetHint > 0 && stateTong > stateBudgetHint;
-  const lechNonState =
-    nonStateBudgetHint > 0 && nonStateTong > nonStateBudgetHint;
-
   return (
     <div>
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-        Nhập số tiền theo từng khoản chi cho các dòng a/b và ngoài NSNN. Cột{' '}
-        <strong>Tổng số</strong> và <strong>Quản lý chung (5%)</strong> tự tính.
-        Dòng Tổng / NSNN tự cộng từ các dòng con.
-      </Typography.Paragraph>
-      {(lechState || lechNonState) && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 8 }}
-          message="Tổng ma trận lớn hơn nguồn kinh phí đề xuất"
-          description={
-            <>
-              {lechState && (
-                <div>
-                  NSNN: ma trận {formatVnd(stateTong)} &gt; đề xuất{' '}
-                  {formatVnd(stateBudgetHint)}
-                </div>
-              )}
-              {lechNonState && (
-                <div>
-                  Ngoài NSNN: ma trận {formatVnd(nonStateTong)} &gt; đề xuất{' '}
-                  {formatVnd(nonStateBudgetHint)}
-                </div>
-              )}
-            </>
-          }
-        />
-      )}
       <Table<MatrixRow>
         size="small"
         bordered

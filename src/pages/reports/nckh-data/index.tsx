@@ -11,6 +11,7 @@ import {
   Select,
   Space,
   Spin,
+  Tooltip,
   Tree,
   message,
 } from 'antd';
@@ -36,7 +37,10 @@ import ReportPeriodFilters, {
   trangThaiLocKyMacDinh,
   type ReportPeriodFilterState,
 } from '@/components/ReportPeriodFilters';
-import { downloadNckhDataReportExcel } from '@/utils/exportNckhDataReportExcel';
+import {
+  exportNckhDataReportExcelFromData,
+} from '@/services/api/kpiReports';
+import { downloadBlob } from '@/utils/download';
 import './index.less';
 
 /** Đếm số lá L3 trong một nhánh (đã lọc sẵn theo cấu hình). */
@@ -112,7 +116,7 @@ const NckhDataReportPage: React.FC = () => {
   const periodLabel =
     report?.period_label || nhanKhoangKyTuState(periodFilter) || report?.academic_year || '';
 
-  const xuatExcel = () => {
+  const xuatExcel = async () => {
     if (!report?.faculty) {
       message.warning('Chưa có Khoa/đơn vị để xuất');
       return;
@@ -123,9 +127,11 @@ const NckhDataReportPage: React.FC = () => {
     }
     setExportingExcel(true);
     try {
-      // Xuất từ dữ liệu đã tải — không gọi API (tránh 504 proxy khi nhiều cột)
-      downloadNckhDataReportExcel(report);
-      message.success('Đã xuất Excel');
+      // Xuất file .xlsx thật từ dữ liệu đã tải sẵn (nhanh, không timeout 504, Excel mở chuẩn)
+      const blob = await exportNckhDataReportExcelFromData(report);
+      const slug = (report.faculty || 'don_vi').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_');
+      downloadBlob(blob, `du_lieu_nckh_${slug}.xlsx`);
+      message.success('Đã xuất file Excel (.xlsx)');
     } catch (e: any) {
       message.error(e?.message || 'Xuất Excel thất bại');
     } finally {
@@ -215,9 +221,29 @@ const NckhDataReportPage: React.FC = () => {
     <PageContainer
       header={{
         title: 'Thống kê kết quả NCKH',
+        subTitle: (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginLeft: 16, padding: '2px 10px', fontSize: 13 }}
+            message="Số liệu đếm theo loại kết quả NCKH đã chọn trong Cấu hình cột (L1 → L2 → L3). Cột Giờ NCKH tính theo ngày xuất bản trong khoảng lọc."
+          />
+        ),
         breadcrumb: {},
-        extra: [
-          <Space key="controls" wrap>
+      }}
+    >
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <Space wrap size={8}>
             <Select
               value={faculty || undefined}
               placeholder="Chọn Khoa/đơn vị"
@@ -226,7 +252,7 @@ const NckhDataReportPage: React.FC = () => {
                 fetchReport(periodFilter, val);
               }}
               options={facultyOptions}
-              style={{ width: 280 }}
+              style={{ width: 260 }}
               showSearch
             />
             <ReportPeriodFilters
@@ -234,12 +260,17 @@ const NckhDataReportPage: React.FC = () => {
               onChange={setPeriodFilter}
               onApply={(next) => fetchReport(next, faculty)}
             />
+          </Space>
+          <Space wrap size={8}>
             <Button icon={<SettingOutlined />} onClick={moCauHinhCot}>
               Cấu hình cột
             </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => fetchReport(periodFilter, faculty)}>
-              Tải lại
-            </Button>
+            <Tooltip title="Tải lại">
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={() => fetchReport(periodFilter, faculty)}
+              />
+            </Tooltip>
             <Button
               type="primary"
               icon={<PrinterOutlined />}
@@ -256,16 +287,8 @@ const NckhDataReportPage: React.FC = () => {
             >
               Xuất Excel
             </Button>
-          </Space>,
-        ],
-      }}
-    >
-      <Card>
-        <Alert
-          type="info"
-          style={{ marginBottom: 12 }}
-          message="Số liệu đếm theo loại kết quả NCKH đã chọn trong Cấu hình cột (L1 → L2 → L3). Cột Giờ NCKH tính theo ngày xuất bản trong khoảng lọc."
-        />
+          </Space>
+        </div>
         <Spin spinning={loading}>
           {!hasData && !loading ? (
             <Empty description="Chưa có dữ liệu cho Khoa/đơn vị này" />

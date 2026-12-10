@@ -17,6 +17,7 @@ import { resolvePublicAssetUrl } from '@/utils/publicAssetUrl';
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
+  DiffOutlined,
   CloseCircleOutlined,
   FilePdfOutlined,
   FileProtectOutlined,
@@ -43,6 +44,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
+import VersionDiffModal from './VersionDiffModal';
 import '../outline-approvals.less';
 
 const { Title, Text, Paragraph } = Typography;
@@ -66,6 +68,7 @@ const OutlineApprovalDetailPage: React.FC = () => {
   const [rejectForm] = Form.useForm();
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!Number.isFinite(outlineId)) return;
@@ -167,12 +170,22 @@ const OutlineApprovalDetailPage: React.FC = () => {
       title={o ? `Phê duyệt ${o.code}` : 'Hồ sơ phê duyệt'}
       onBack={() => history.push('/projects/outline-approvals')}
       extra={
-        <Button
-          icon={<ArrowLeftOutlined />}
-          onClick={() => history.push('/projects/outline-approvals')}
-        >
-          Danh sách
-        </Button>
+        <Space>
+          {((data?.versions || []).length >= 2 || !!data?.revisionDiff) && (
+            <Button
+              icon={<DiffOutlined />}
+              onClick={() => setDiffOpen(true)}
+            >
+              So sánh phiên bản
+            </Button>
+          )}
+          <Button
+            icon={<ArrowLeftOutlined />}
+            onClick={() => history.push('/projects/outline-approvals')}
+          >
+            Danh sách
+          </Button>
+        </Space>
       }
     >
       {!data || !o ? (
@@ -329,8 +342,29 @@ const OutlineApprovalDetailPage: React.FC = () => {
 
             <Col xs={24} lg={10}>
               <div className="oa-panel" style={{ marginBottom: 16 }}>
-                <div className="oa-panel__title">
-                  <HistoryOutlined /> Lịch sử chỉnh sửa / phiên bản
+                <div
+                  className="oa-panel__title"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <span>
+                    <HistoryOutlined /> Lịch sử chỉnh sửa / phiên bản
+                  </span>
+                  {((data.versions || []).length >= 2 || !!data.revisionDiff) && (
+                    <Button
+                      size="small"
+                      type="primary"
+                      ghost
+                      icon={<DiffOutlined />}
+                      onClick={() => setDiffOpen(true)}
+                    >
+                      So sánh phiên bản
+                    </Button>
+                  )}
                 </div>
                 {(data.versions || []).length === 0 ? (
                   <Text type="secondary">
@@ -518,6 +552,15 @@ const OutlineApprovalDetailPage: React.FC = () => {
               </Form.Item>
             </Form>
           </Modal>
+
+          <VersionDiffModal
+            open={diffOpen}
+            onClose={() => setDiffOpen(false)}
+            outlineId={outlineId}
+            versions={data.versions || []}
+            initialDiffs={(data.revisionDiff as any)?.diffs}
+            initialFileDiff={(data.revisionDiff as any)?.fileDiff || null}
+          />
         </>
       )}
     </PageContainer>

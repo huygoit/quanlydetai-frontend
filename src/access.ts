@@ -217,20 +217,19 @@ export default function access(initialState: AccessInitialState | undefined) {
       has(PERM.project.outline_approve) ||
       has(PERM.project.approve) ||
       has(PERM.project.selection_approve),
-    /** Xem hàng chờ phê duyệt TM (BGH / HC / PKH) */
+    /** Xem hàng chờ phê duyệt TM (chỉ BGH / PKH — bỏ TC-HC) */
     canViewOutlineApprovals:
       has(PERM.project.outline_approve) ||
       has(PERM.project.approve) ||
       has(PERM.project.selection_approve) ||
-      has(PERM.project.contract_publish) ||
-      has(PERM.project.liquidation) ||
       has(PERM.project.review) ||
       has(PERM.project.selection_manage) ||
       has(PERM.project.defense_manage),
     /** @deprecated US-04-06 đã bỏ */
     canProposeOutlineBudget: false,
     /** Phòng Tài chính — xác nhận thanh toán tạm ứng / quyết toán */
-    canConfirmOutlineBudget: has(PERM.project.budget_confirm),
+    canConfirmOutlineBudget:
+      has(PERM.project.budget_confirm) || has(PERM.finance.view),
     canApproveOutlineBudget: false,
     canViewOutlineBudgetFlow: false,
     canBudgetConfirm: has(PERM.project.budget_confirm),

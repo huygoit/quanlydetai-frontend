@@ -67,6 +67,7 @@ export const OUTLINE_BUDGET_EXPENSE_COLUMNS: OutlineBudgetExpenseMeta[] = [
     code: 'VAN_PHONG',
     colNo: 9,
     label: 'Văn phòng phẩm, thông tin liên lạc, in ấn',
+    hint: 'Tối đa 2%',
   },
   {
     code: 'CONG_BO',

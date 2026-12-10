@@ -4,9 +4,10 @@
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { Alert, Badge, Button } from 'antd';
-import { EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { EditOutlined, FileExcelOutlined, PlusOutlined } from '@ant-design/icons';
 import { useRef, useState, useEffect } from 'react';
 import { history, useAccess } from '@umijs/max';
+import ImportStaffModal from './ImportStaffModal';
 import {
   queryStaffs,
   type StaffSummary,
@@ -50,6 +51,7 @@ const StaffsPage: React.FC = () => {
   const [optsPosition, setOptsPosition] = useState<ChucVuFilterOpt[]>([]);
   const [optsParty, setOptsParty] = useState<ChucVuFilterOpt[]>([]);
   const [catalogPosition, setCatalogPosition] = useState<StaffPositionOption[]>([]);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -233,6 +235,13 @@ const StaffsPage: React.FC = () => {
           access.canCreatePersonalProfile
             ? [
                 <Button
+                  key="import"
+                  icon={<FileExcelOutlined />}
+                  onClick={() => setImportModalOpen(true)}
+                >
+                  Import từ Excel
+                </Button>,
+                <Button
                   key="create"
                   type="primary"
                   icon={<PlusOutlined />}
@@ -308,6 +317,13 @@ const StaffsPage: React.FC = () => {
         }}
         scroll={{ x: 1400 }}
         options={{ density: true, fullScreen: true, reload: true, setting: true }}
+      />
+      <ImportStaffModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onSuccess={() => {
+          actionRef.current?.reload();
+        }}
       />
     </PageContainer>
   );

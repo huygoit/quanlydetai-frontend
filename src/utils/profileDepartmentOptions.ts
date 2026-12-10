@@ -26,10 +26,25 @@ const mapOption = (name: string): DonViSelectOption => ({
   value: name,
 });
 
+/** Giá trị sentinel khi chọn cơ quan ngoài 10 đơn vị ĐHĐN */
+export const CO_QUAN_KHAC_VALUE = '__OTHER__';
+
 /** Option Cơ quan công tác (trường ĐHĐN) — constant UDN_AFFILIATION_UNITS, cùng bảng tác giả. */
 export const CO_QUAN_CONG_TAC_OPTIONS: DonViSelectOption[] = UDN_AFFILIATION_UNITS.map(
   (ten) => ({ label: ten, value: ten }),
 );
+
+/** Danh sách Cơ quan công tác gồm 10 đơn vị ĐHĐN + mục Đơn vị khác (ngoài ĐHĐN) */
+export const CO_QUAN_CONG_TAC_CO_KHAC_OPTIONS: DonViSelectOption[] = [
+  ...CO_QUAN_CONG_TAC_OPTIONS,
+  { label: 'Đơn vị khác (ngoài ĐHĐN)', value: CO_QUAN_KHAC_VALUE },
+];
+
+export function laDonViTrongDhdn(organization?: string | null): boolean {
+  if (!organization) return false;
+  const trimmed = organization.trim();
+  return CO_QUAN_CONG_TAC_OPTIONS.some((o) => o.value === trimmed);
+}
 
 function chuanHoaLoaiDonVi(type: unknown): DepartmentType | null {
   const t = String(type ?? '').toUpperCase();

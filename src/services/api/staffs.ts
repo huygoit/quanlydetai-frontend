@@ -1,7 +1,7 @@
 /**
  * API nhân sự (bảng staffs) — master hồ sơ nhân sự
  */
-import { get, post, put, ApiResponse } from '../request';
+import { get, post, put, API_BASE_URL, getToken, ApiResponse } from '../request';
 
 export const GENDER_OPTIONS = [
   { value: 'MALE', label: 'Nam' },
@@ -183,4 +183,76 @@ export async function updateMyStaffProfile(
   payload: StaffWritePayload,
 ): Promise<ApiResponse<StaffDetail>> {
   return put<ApiResponse<StaffDetail>>('/api/me/staff-profile', payload);
+}
+
+export interface StaffImportRowError {
+  row: number;
+  staffCode: string;
+  fullName: string;
+  email: string;
+  messages: string[];
+}
+
+export interface StaffImportPreviewItem {
+  row: number;
+  staffCode: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  departmentName: string | null;
+  staffType: string | null;
+}
+
+export interface StaffImportResult {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  importedCount: number;
+  dryRun: boolean;
+  errors: StaffImportRowError[];
+  preview: StaffImportPreviewItem[];
+}
+
+/** Tải file Excel mẫu import nhân sự (.xlsx) */
+export async function downloadStaffImportTemplate(): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`${API_BASE_URL}/api/admin/staffs/import-template`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Không thể tải file mẫu Excel.');
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mau-import-nhan-su.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+/** Kiểm tra (dryRun) hoặc import danh sách nhân sự từ file Excel */
+export async function importStaffsExcel(
+  file: File,
+  options?: { dryRun?: boolean; skipInvalid?: boolean },
+): Promise<ApiResponse<StaffImportResult>> {
+  const token = getToken();
+  const formData = new FormData();
+  formData.append('file', file);
+  if (options?.dryRun) formData.append('dryRun', 'true');
+  if (options?.skipInvalid) formData.append('skipInvalid', 'true');
+
+  const res = await fetch(`${API_BASE_URL}/api/admin/staffs/import`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.message || 'Import file Excel thất bại.');
+  }
+  return json as ApiResponse<StaffImportResult>;
 }

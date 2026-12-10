@@ -60,6 +60,16 @@ export default defineConfig({
       component: '@/pages/user/Register',
       layout: false,
     },
+    // Cổng tra cứu đề tài công khai - không yêu cầu đăng nhập
+    {
+      path: '/projects',
+      component: '@/pages/public/projects',
+      layout: false,
+    },
+    {
+      path: '/portal',
+      redirect: '/projects',
+    },
     {
       path: '/projects/call-for-proposals/:id/xem',
       component: '@/pages/projects/call-for-proposals/xem',
@@ -77,6 +87,7 @@ export default defineConfig({
 
     // Hồ sơ - cha chung: user thấy 2 mục cá nhân, admin thấy 2 mục quản lý (tự lọc theo quyền)
     {
+      key: 'menu-ho-so',
       name: 'Hồ sơ',
       icon: 'IdcardOutlined',
       access: 'canViewProfileMenu',
@@ -108,6 +119,13 @@ export default defineConfig({
           name: 'Danh sách hồ sơ nhân sự',
           icon: 'IdcardOutlined',
           component: '@/pages/admin/staffs',
+          access: 'canViewStaffDirectory',
+        },
+        {
+          path: '/admin/students',
+          name: 'Hồ sơ sinh viên',
+          icon: 'TeamOutlined',
+          component: '@/pages/admin/students',
           access: 'canViewStaffDirectory',
         },
       ],
@@ -175,9 +193,9 @@ export default defineConfig({
       ],
     },
 
-    // Đề tài nghiên cứu (quy trình)
+    // Đề tài nghiên cứu (quy trình) — dùng key riêng (không đặt path để tránh xung đột React Router v6 và không đè /projects công khai)
     {
-      path: '/projects',
+      key: 'menu-de-tai',
       name: 'Đề tài',
       icon: 'ProjectOutlined',
       access: 'canViewProjectsSection',
@@ -278,7 +296,7 @@ export default defineConfig({
         },
         {
           path: '/projects/final-eval/tracking',
-          name: 'Theo dõi phiếu ĐGCK',
+          name: 'Phiếu đánh giá cuối kỳ',
           icon: 'FundOutlined',
           component: '@/pages/projects/final-eval/tracking',
         },
@@ -439,13 +457,6 @@ export default defineConfig({
           component: '@/pages/projects/outlines/form',
           access: 'canOpenOutlineForm',
           hideInMenu: true,
-        },
-        {
-          path: '/projects/acceptance',
-          name: 'Nghiệm thu đề tài',
-          icon: 'CheckCircleOutlined',
-          component: '@/pages/projects/acceptance',
-          access: 'canViewAcceptance',
         },
       ],
     },

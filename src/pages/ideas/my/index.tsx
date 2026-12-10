@@ -5,8 +5,9 @@
  */
 import { PageContainer, ProTable, ModalForm, ProFormText, ProFormSelect, ProFormTextArea, ProFormCheckbox } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { Badge, Button, Card, Col, Drawer, Descriptions, Progress, Row, Space, Tag, Typography, message, Popconfirm, Empty, Alert } from 'antd';
+import { Badge, Button, Card, Col, Divider, Drawer, Descriptions, Progress, Row, Space, Tag, Typography, message, Popconfirm, Empty, Alert } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined, PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SendOutlined, LinkOutlined, TrophyOutlined } from '@ant-design/icons';
+import IdeaCommentsPanel from '../components/IdeaCommentsPanel';
 import { THRESHOLD_SCORE, MAX_WEIGHTED_SCORE, SCORING_CRITERIA } from '@/services/api/ideaCouncil';
 import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
@@ -428,7 +429,7 @@ const MyIdeasPage: React.FC = () => {
       {/* Drawer xem chi tiết */}
       <Drawer
         title="Chi tiết ý tưởng"
-        width={640}
+        width="50vw"
         open={drawerVisible}
         onClose={() => setDrawerVisible(false)}
         extra={
@@ -617,6 +618,8 @@ const MyIdeasPage: React.FC = () => {
                 {new Date(currentIdea.updatedAt).toLocaleString('vi-VN')}
               </Descriptions.Item>
             </Descriptions>
+            <Divider />
+            <IdeaCommentsPanel ideaId={currentIdea.id} />
           </>
         )}
       </Drawer>
