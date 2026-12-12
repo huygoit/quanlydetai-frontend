@@ -22,9 +22,8 @@ const OutlineApprovalsPage: React.FC = () => {
   const defaultScope: Scope = 'bgh';
   const [scope, setScope] = useState<Scope>(defaultScope);
 
-  const canView =
-    access.canApproveOutlineRevisionBgh ||
-    access.canManageOutlineDefense;
+  // Khớp access.canViewOutlineApprovals / BE canView — TC-HC không vào được
+  const canView = !!access.canViewOutlineApprovals;
 
   const scopes = useMemo(() => {
     const items: { label: string; value: Scope }[] = [
@@ -103,18 +102,14 @@ const OutlineApprovalsPage: React.FC = () => {
 
   return (
     <PageContainer
-      title="Phê duyệt thuyết minh"
-      subTitle="BGH xem hồ sơ → ký duyệt / từ chối → mở Module 5 (hợp đồng)"
+      header={{ title: false, breadcrumb: {} }}
       className="oa-list-page"
     >
       <div className="oa-list-hero">
         <div>
           <Typography.Title level={4} style={{ margin: 0, color: '#fff' }}>
-            Hàng chờ phê duyệt cuối Module 4
+            Thuyết minh nhiệm vụ chờ phê duyệt
           </Typography.Title>
-          <Typography.Paragraph style={{ margin: '6px 0 0', color: 'rgba(255,255,255,0.85)' }}>
-            Hồ sơ gồm BM.04 cuối, điểm BM.05a, biên bản BM.05b và lịch sử chỉnh sửa.
-          </Typography.Paragraph>
         </div>
         <Segmented
           value={scope}

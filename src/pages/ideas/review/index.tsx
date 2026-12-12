@@ -158,9 +158,9 @@ const IdeaReviewPage: React.FC = () => {
       const res = await inviteIdeaToOutline(record.id);
       if (res.success && res.data) {
         message.success(res.message || `Đã mời thuyết minh ${res.data.outlineCode}`);
+        setDrawerVisible(false);
         actionRef.current?.reload();
         if (viewMode === 'kanban') void taiKanban();
-        history.push(`/projects/outlines/${res.data.outlineId}/edit`);
       } else {
         message.error(res.message || 'Không thể mời thuyết minh');
       }

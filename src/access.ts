@@ -217,7 +217,10 @@ export default function access(initialState: AccessInitialState | undefined) {
       has(PERM.project.outline_approve) ||
       has(PERM.project.approve) ||
       has(PERM.project.selection_approve),
-    /** Xem hàng chờ phê duyệt TM (chỉ BGH / PKH — bỏ TC-HC) */
+    /**
+     * Menu / trang «TM nhiệm vụ chờ phê duyệt».
+     * Chỉ BGH + Phòng Khoa học. Không cấp cho TC-HC (project.contract_publish).
+     */
     canViewOutlineApprovals:
       has(PERM.project.outline_approve) ||
       has(PERM.project.approve) ||
@@ -230,6 +233,12 @@ export default function access(initialState: AccessInitialState | undefined) {
     /** Phòng Tài chính — xác nhận thanh toán tạm ứng / quyết toán */
     canConfirmOutlineBudget:
       has(PERM.project.budget_confirm) || has(PERM.finance.view),
+    /** Menu Danh sách tạm ứng toàn hệ thống — Phòng Khoa học (YCKT_PKH) và Kế toán KH-TC (YCKT_TC) */
+    canViewPaymentInbox:
+      has(PERM.project.contract_manage) ||
+      has(PERM.project.budget_confirm) ||
+      has(PERM.finance.view) ||
+      has(PERM.finance.approve),
     canApproveOutlineBudget: false,
     canViewOutlineBudgetFlow: false,
     canBudgetConfirm: has(PERM.project.budget_confirm),
@@ -255,6 +264,10 @@ export default function access(initialState: AccessInitialState | undefined) {
     canBghSign: has(PERM.project.outline_approve),
     /** CSVC xử lý đề nghị mua sắm */
     canHandleProcurement: has(PERM.project.procurement_handle),
+    /** Menu Danh sách yêu cầu mua sắm — PKH (MS_CHO_PKH) và CSVC (MS_CHO_CSVC) */
+    canViewProcurementInbox:
+      has(PERM.project.contract_manage) ||
+      has(PERM.project.procurement_handle),
     /** Xác nhận gia hạn lần 2 trở đi */
     canLeadConfirmContract: has(PERM.project.contract_lead_confirm),
     /** Màn triển khai ẩn menu: CNNV, hội đồng, PKH, TC, CSVC đều mở được từ link */

@@ -47,6 +47,50 @@ function coTheXemMenuKqnc(user?: { permissions?: string[] } | null): boolean {
   ]);
 }
 
+/** BGH / PKH mới được xem hàng chờ phê duyệt TM — TC-HC (contract_publish) không có. */
+function coQuyenXemOutlineApprovals(perms: string[] | undefined): boolean {
+  return hasAnyPermission(perms, [
+    PERM.project.outline_approve,
+    PERM.project.approve,
+    PERM.project.selection_approve,
+    PERM.project.review,
+    PERM.project.selection_manage,
+    PERM.project.defense_manage,
+  ]);
+}
+
+/**
+ * Lọc menu sau menu.request: ẩn mục unaccessible và ẩn riêng
+ * /projects/outline-approvals khi user không có quyền BGH/PKH.
+ * (menu.request của ProLayout có thể làm lộ mục dù access đã chặn)
+ */
+function locMenuTheoQuyen(menuData: any[], perms: string[] | undefined): any[] {
+  const duocXemOa = coQuyenXemOutlineApprovals(perms);
+  const loc = (items: any[]): any[] =>
+    (items || [])
+      .filter((it) => {
+        if (it?.unaccessible) return false;
+        if (it?.hideInMenu) return false;
+        if (it?.path === '/projects/outline-approvals') return duocXemOa;
+        return true;
+      })
+      .map((it) => {
+        const kids = it.routes || it.children;
+        if (!Array.isArray(kids) || !kids.length) return it;
+        const next = loc(kids);
+        return { ...it, routes: next, children: next };
+      })
+      .filter((it) => {
+        const kids = it.routes || it.children;
+        // Chỉ ẩn nhóm cha (key-only) khi đã hết menu con
+        if (Array.isArray(kids) && kids.length === 0 && it.key && !it.path) {
+          return false;
+        }
+        return true;
+      });
+  return loc(menuData);
+}
+
 // Custom Vietnamese locale với pagination text tùy chỉnh
 const customViVN = {
   ...viVN,
@@ -463,7 +507,12 @@ export const layout: RunTimeLayoutConfig = ({ initialState }) => {
           roots.length > 0 && coQuyen
             ? await taiSoLuongKqncTheoNhom(roots)
             : undefined;
-        return ganMenuConKetQuaNckh(defaultMenuData, roots, soLuong);
+        // Lọc quyền trước khi gắn menu con KQNC — tránh TC-HC thấy «TM nhiệm vụ chờ phê duyệt»
+        const menuDaLoc = locMenuTheoQuyen(
+          defaultMenuData,
+          currentUser?.permissions,
+        );
+        return ganMenuConKetQuaNckh(menuDaLoc, roots, soLuong);
       },
     },
     onPageChange: () => {

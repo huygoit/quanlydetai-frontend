@@ -19,7 +19,7 @@ import {
   RollbackOutlined,
 } from '@ant-design/icons';
 import { FooterToolbar, PageContainer } from '@ant-design/pro-components';
-import { history, useAccess, useParams } from '@umijs/max';
+import { history, useAccess, useLocation, useParams } from '@umijs/max';
 import {
   Alert,
   Button,
@@ -49,6 +49,7 @@ function bao(e: any) {
 
 const PaymentReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const access = useAccess();
   const [data, setData] = useState<ChiTietPhieuChi | null>(null);
   const [loi, setLoi] = useState('');
@@ -101,6 +102,11 @@ const PaymentReviewPage: React.FC = () => {
   const choTc = payment?.status === 'YCKT_TC';
 
   const quayLai = () => {
+    const from = (location.state as { from?: string } | null)?.from;
+    if (from) {
+      history.push(from);
+      return;
+    }
     if (outline?.activeContractId) {
       history.push(`/projects/contracts/${outline.activeContractId}?tab=tamung`);
       return;

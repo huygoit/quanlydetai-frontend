@@ -34,6 +34,13 @@ export type PhieuChi = {
   returnReason?: string | null;
   voucherNo?: string | null;
   voucherDate?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  outlineCode?: string | null;
+  outlineTitle?: string | null;
+  ownerName?: string | null;
+  contractId?: number | null;
+  contractNo?: string | null;
 };
 
 export type HangMua = {
@@ -351,6 +358,14 @@ export function dsPhieuChi(outlineId: number) {
   return get<ApiResponse<PhieuChi[]>>('/api/module56/payments', { outlineId });
 }
 
+/** Danh sách tạm ứng toàn hệ thống cho Phòng Khoa học & Kế toán KH-TC */
+export function dsPhieuChiInbox(status?: string) {
+  return get<ApiResponse<PhieuChi[]>>(
+    '/api/module56/payments',
+    status ? { status } : {},
+  );
+}
+
 /** Chi tiết hồ sơ tạm ứng + báo cáo tiến độ (PKH đối chiếu). */
 export type ChiTietPhieuChi = {
   payment: PhieuChi;
@@ -409,9 +424,14 @@ export function dsMuaSam(outlineId: number) {
   });
 }
 
-/** Inbox CSVC — không truyền outlineId */
+/** Inbox PKH / CSVC — không truyền outlineId */
 export function dsMuaSamCsvc(params?: { status?: string }) {
   return get<ApiResponse<PhieuMua[]>>('/api/module56/procurements', params);
+}
+
+/** Alias inbox mua sắm toàn hệ thống */
+export function dsMuaSamInbox(params?: { status?: string }) {
+  return dsMuaSamCsvc(params);
 }
 
 export function getMuaSam(id: number) {

@@ -1,5 +1,5 @@
 /**
- * Menu CSVC — Danh sách yêu cầu mua sắm (Chờ CSVC).
+ * Danh sách yêu cầu mua sắm — PKH (MS_CHO_PKH) và CSVC (MS_CHO_CSVC).
  * Thông báo → /projects/procurements?id= → mở sheet xem / xử lý.
  */
 import {
@@ -9,7 +9,8 @@ import {
 } from '@/constants/module56';
 import {
   csvcMuaSam,
-  dsMuaSamCsvc,
+  dsMuaSamInbox,
+  pkhMuaSam,
   type PhieuMua,
   type TepModule56,
 } from '@/services/api/module56';
@@ -20,6 +21,7 @@ import {
   DeleteOutlined,
   EyeOutlined,
   PaperClipOutlined,
+  RollbackOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import type { ProColumns } from '@ant-design/pro-components';
@@ -32,7 +34,9 @@ import {
   Descriptions,
   Drawer,
   Form,
+  Input,
   Modal,
+  Segmented,
   Select,
   Space,
   Table,
@@ -41,75 +45,124 @@ import {
   message,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChonTep } from '@/pages/projects/execution/ChonTep';
 
 const { Text } = Typography;
+const { TextArea } = Input;
 
 function bao(e: any) {
   return e?.data?.message || e?.message || 'Thất bại';
 }
 
-const ProcurementsCsvcPage: React.FC = () => {
+const ProcurementsInboxPage: React.FC = () => {
   const access = useAccess();
   const { search, pathname } = useLocation();
+  const isPkh = !!access.canContractManage;
+  const isCsvc = !!access.canHandleProcurement;
+
+  const defaultStatus = isPkh && !isCsvc ? 'MS_CHO_PKH' : isCsvc && !isPkh ? 'MS_CHO_CSVC' : 'MS_CHO_PKH';
+  const [status, setStatus] = useState(defaultStatus);
   const [rows, setRows] = useState<PhieuMua[]>([]);
   const [loading, setLoading] = useState(false);
   const [xem, setXem] = useState<PhieuMua | null>(null);
   const [acting, setActing] = useState(false);
-  const [method, setMethod] = useState<'MUA_TRUC_TIEP' | 'DAU_THAU'>(
-    'MUA_TRUC_TIEP',
-  );
+
+  // CSVC — cung ứng
+  const [method, setMethod] = useState<'MUA_TRUC_TIEP' | 'DAU_THAU'>('MUA_TRUC_TIEP');
   const [ngayNhan, setNgayNhan] = useState<Dayjs | null>(dayjs());
   const [tepChungTu, setTepChungTu] = useState<TepModule56[]>([]);
   const [cungUngOpen, setCungUngOpen] = useState(false);
   const [cungUngPhieu, setCungUngPhieu] = useState<PhieuMua | null>(null);
+
+  // PKH — trả bổ sung
+  const [bsOpen, setBsOpen] = useState(false);
+  const [bsNote, setBsNote] = useState('');
+
   const daMoTuUrl = useRef(false);
 
-  const tai = async () => {
+  const tabOptions = useMemo(() => {
+    const opts: { label: string; value: string }[] = [];
+    if (isPkh) opts.push({ label: 'Chờ PKH', value: 'MS_CHO_PKH' });
+    if (isCsvc) opts.push({ label: 'Chờ CSVC', value: 'MS_CHO_CSVC' });
+    if (isPkh) {
+      opts.push(
+        { label: 'Cần bổ sung', value: 'MS_BS' },
+        { label: 'Chờ CSVC', value: 'MS_CHO_CSVC' },
+      );
+    }
+    // Tránh trùng «Chờ CSVC» khi vừa PKH vừa CSVC
+    const seen = new Set<string>();
+    const unique = opts.filter((o) => {
+      if (seen.has(o.value)) return false;
+      seen.add(o.value);
+      return true;
+    });
+    unique.push(
+      { label: 'Đã ghi sổ', value: 'MS_DONE' },
+      { label: 'Tất cả', value: 'ALL' },
+    );
+    return unique;
+  }, [isPkh, isCsvc]);
+
+  const tai = useCallback(async (st: string) => {
     setLoading(true);
     try {
-      const res = await dsMuaSamCsvc();
+      const res = await dsMuaSamInbox(st ? { status: st } : undefined);
       setRows(res.data || []);
       return res.data || [];
     } catch (e: any) {
       message.error(bao(e));
+      setRows([]);
       return [] as PhieuMua[];
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void tai();
+    void tai(status);
     daMoTuUrl.current = false;
-  }, []);
+  }, [status, tai]);
 
   // Thông báo → ?id= → mở sheet xem
   useEffect(() => {
     if (daMoTuUrl.current) return;
     const id = Number(new URLSearchParams(search).get('id') || 0);
     if (!id) return;
-    void tai().then((list) => {
-      const hit = list.find((x) => x.id === id) || null;
-      if (!hit) {
-        message.warning('Không tìm thấy yêu cầu mua sắm (có thể đã xử lý).');
-        return;
-      }
-      daMoTuUrl.current = true;
-      setXem(hit);
-      const q = new URLSearchParams(search);
-      q.delete('id');
-      const qs = q.toString();
-      history.replace(`${pathname}${qs ? `?${qs}` : ''}`);
+    void tai(status).then((list) => {
+      let hit = list.find((x) => x.id === id) || null;
+      // Không thấy trong tab hiện tại → thử ALL
+      const mo = async () => {
+        if (!hit) {
+          const all = await tai('ALL');
+          hit = all.find((x) => x.id === id) || null;
+          if (hit) setStatus('ALL');
+        }
+        if (!hit) {
+          message.warning('Không tìm thấy yêu cầu mua sắm (có thể đã xử lý).');
+          return;
+        }
+        daMoTuUrl.current = true;
+        setXem(hit);
+        const q = new URLSearchParams(search);
+        q.delete('id');
+        const qs = q.toString();
+        history.replace(`${pathname}${qs ? `?${qs}` : ''}`);
+      };
+      void mo();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  if (!access.canHandleProcurement) {
+  if (!access.canViewProcurementInbox) {
     return (
       <PageContainer title="Danh sách yêu cầu mua sắm">
-        <Alert type="error" showIcon message="Chỉ phòng CSVC được truy cập." />
+        <Alert
+          type="error"
+          showIcon
+          message="Không có quyền xem danh sách yêu cầu mua sắm."
+        />
       </PageContainer>
     );
   }
@@ -144,7 +197,52 @@ const ProcurementsCsvcPage: React.FC = () => {
       setCungUngOpen(false);
       setCungUngPhieu(null);
       setXem(null);
-      await tai();
+      await tai(status);
+    } catch (e: any) {
+      message.error(bao(e));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const dongYPkh = () => {
+    if (!xem) return;
+    Modal.confirm({
+      title: 'Đồng ý hồ sơ mua sắm?',
+      content: 'Hồ sơ sẽ chuyển CSVC xử lý cung ứng.',
+      okText: 'Đồng ý',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        setActing(true);
+        try {
+          await pkhMuaSam(xem.id, { action: 'accept' });
+          message.success('Đã chuyển CSVC');
+          setXem(null);
+          await tai(status);
+        } catch (e: any) {
+          message.error(bao(e));
+          return Promise.reject();
+        } finally {
+          setActing(false);
+        }
+      },
+    });
+  };
+
+  const guiBoSungPkh = async () => {
+    if (!xem) return;
+    if (bsNote.trim().length < 5) {
+      message.warning('Nhập lý do yêu cầu bổ sung (tối thiểu 5 ký tự)');
+      return;
+    }
+    setActing(true);
+    try {
+      await pkhMuaSam(xem.id, { action: 'return', reason: bsNote.trim() });
+      message.success('Đã yêu cầu bổ sung — đã thông báo chủ nhiệm');
+      setBsOpen(false);
+      setBsNote('');
+      setXem(null);
+      await tai(status);
     } catch (e: any) {
       message.error(bao(e));
     } finally {
@@ -198,27 +296,37 @@ const ProcurementsCsvcPage: React.FC = () => {
     },
     {
       title: 'Trạng thái',
-      width: 120,
+      width: 130,
       render: (_, r) => <Tag>{NHAN_MS[r.status] || r.status}</Tag>,
     },
     {
       title: 'Thao tác',
       valueType: 'option',
-      width: 200,
-      render: (_, r) => (
-        <Space>
-          <a onClick={() => setXem(r)}>
-            <EyeOutlined /> Xem
-          </a>
-          {r.status === 'MS_CHO_CSVC' && (
-            <a onClick={() => moCungUng(r)}>
-              <CheckOutlined /> Đã cung ứng
+      width: 220,
+      render: (_, r) => {
+        const xuLyPkh = isPkh && r.status === 'MS_CHO_PKH';
+        const xuLyCsvc = isCsvc && r.status === 'MS_CHO_CSVC';
+        return (
+          <Space>
+            <a onClick={() => setXem(r)}>
+              <EyeOutlined /> {xuLyPkh || xuLyCsvc ? 'Xử lý' : 'Xem'}
             </a>
-          )}
-        </Space>
-      ),
+            {xuLyCsvc && (
+              <a onClick={() => moCungUng(r)}>
+                <CheckOutlined /> Đã cung ứng
+              </a>
+            )}
+          </Space>
+        );
+      },
     },
   ];
+
+  const subTitle = (() => {
+    if (isPkh && isCsvc) return 'Phòng Khoa học thẩm định · CSVC cung ứng';
+    if (isPkh) return 'Phòng Khoa học — thẩm định hồ sơ mua sắm';
+    return 'CSVC — tiếp nhận và cung ứng vật tư / thiết bị';
+  })();
 
   return (
     <PageContainer
@@ -228,23 +336,33 @@ const ProcurementsCsvcPage: React.FC = () => {
           <span>Danh sách yêu cầu mua sắm</span>
         </Space>
       }
-      subTitle="CSVC — tiếp nhận và cung ứng vật tư / thiết bị"
+      subTitle={subTitle}
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="Các đề nghị đang chờ CSVC xử lý. Sau khi xác nhận Đã cung ứng, chủ nhiệm nhiệm vụ sẽ nhận thông báo để xác nhận nhận hàng."
-      />
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 12,
+          justifyContent: 'space-between',
+          marginBottom: 16,
+        }}
+      >
+        <Segmented
+          value={status}
+          options={tabOptions}
+          onChange={(v) => setStatus(String(v))}
+        />
+      </div>
+
       <ProTable<PhieuMua>
         rowKey="id"
         loading={loading}
         columns={columns}
         dataSource={rows}
         search={false}
-        options={false}
+        options={{ reload: () => void tai(status) }}
         pagination={{ pageSize: 10 }}
-        locale={{ emptyText: 'Không có yêu cầu chờ CSVC' }}
+        locale={{ emptyText: 'Không có yêu cầu mua sắm' }}
       />
 
       <Drawer
@@ -260,9 +378,30 @@ const ProcurementsCsvcPage: React.FC = () => {
         width={720}
         maskClosable={false}
         footer={
-          xem?.status === 'MS_CHO_CSVC' ? (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button onClick={() => setXem(null)}>Đóng</Button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button onClick={() => setXem(null)}>Đóng</Button>
+            {isPkh && xem?.status === 'MS_CHO_PKH' && (
+              <>
+                <Button
+                  icon={<RollbackOutlined />}
+                  onClick={() => {
+                    setBsNote('');
+                    setBsOpen(true);
+                  }}
+                >
+                  Yêu cầu bổ sung
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<CheckOutlined />}
+                  loading={acting}
+                  onClick={dongYPkh}
+                >
+                  Đồng ý
+                </Button>
+              </>
+            )}
+            {isCsvc && xem?.status === 'MS_CHO_CSVC' && (
               <Button
                 type="primary"
                 icon={<CheckOutlined />}
@@ -270,12 +409,8 @@ const ProcurementsCsvcPage: React.FC = () => {
               >
                 Đã cung ứng
               </Button>
-            </div>
-          ) : (
-            <div style={{ textAlign: 'right' }}>
-              <Button onClick={() => setXem(null)}>Đóng</Button>
-            </div>
-          )
+            )}
+          </div>
         }
       >
         {xem && (
@@ -303,6 +438,11 @@ const ProcurementsCsvcPage: React.FC = () => {
               <Descriptions.Item label="Cần trước ngày">
                 {xem.neededBy || '—'}
               </Descriptions.Item>
+              {xem.returnReason && (
+                <Descriptions.Item label="Lý do trả / từ chối">
+                  {xem.returnReason}
+                </Descriptions.Item>
+              )}
             </Descriptions>
 
             <Table
@@ -345,6 +485,28 @@ const ProcurementsCsvcPage: React.FC = () => {
           </Space>
         )}
       </Drawer>
+
+      <Modal
+        title="Yêu cầu bổ sung hồ sơ mua sắm"
+        open={bsOpen}
+        onCancel={() => setBsOpen(false)}
+        okText="Gửi yêu cầu"
+        cancelText="Hủy"
+        okButtonProps={{ loading: acting }}
+        onOk={() => void guiBoSungPkh()}
+        destroyOnClose
+      >
+        <Form layout="vertical">
+          <Form.Item label="Lý do / nội dung cần bổ sung" required>
+            <TextArea
+              rows={4}
+              value={bsNote}
+              onChange={(e) => setBsNote(e.target.value)}
+              placeholder="Ghi rõ hồ sơ / chứng từ cần bổ sung…"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title="Xác nhận đã cung ứng"
@@ -434,4 +596,4 @@ const ProcurementsCsvcPage: React.FC = () => {
   );
 };
 
-export default ProcurementsCsvcPage;
+export default ProcurementsInboxPage;

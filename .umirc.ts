@@ -326,7 +326,7 @@ export default defineConfig({
         },
         {
           path: '/projects/outline-approvals',
-          name: 'Chờ phê duyệt',
+          name: 'TM nhiệm vụ chờ phê duyệt',
           icon: 'AuditOutlined',
           component: '@/pages/projects/outline-approvals',
           access: 'canViewOutlineApprovals',
@@ -367,6 +367,13 @@ export default defineConfig({
           hideInMenu: true,
         },
         {
+          path: '/projects/payments',
+          name: 'Danh sách yêu cầu tạm ứng',
+          icon: 'WalletOutlined',
+          component: '@/pages/projects/payments',
+          access: 'canViewPaymentInbox',
+        },
+        {
           path: '/projects/payments/:id',
           name: 'Duyệt hồ sơ tạm ứng',
           component: '@/pages/projects/payments/detail',
@@ -392,13 +399,13 @@ export default defineConfig({
           name: 'Danh sách yêu cầu mua sắm',
           icon: 'ShoppingCartOutlined',
           component: '@/pages/projects/procurements',
-          access: 'canHandleProcurement',
+          access: 'canViewProcurementInbox',
         },
         {
           path: '/projects/procurements/:id',
           name: 'Chi tiết yêu cầu mua sắm',
           component: '@/pages/projects/procurements/redirect',
-          access: 'canHandleProcurement',
+          access: 'canViewProcurementInbox',
           hideInMenu: true,
         },
         {
