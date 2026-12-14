@@ -233,16 +233,40 @@ export default function access(initialState: AccessInitialState | undefined) {
     /** Phòng Tài chính — xác nhận thanh toán tạm ứng / quyết toán */
     canConfirmOutlineBudget:
       has(PERM.project.budget_confirm) || has(PERM.finance.view),
-    /** Menu Danh sách tạm ứng toàn hệ thống — Phòng Khoa học (YCKT_PKH) và Kế toán KH-TC (YCKT_TC) */
+    /**
+     * Inbox tạm ứng — quyền mở trang (API dùng chung).
+     * Menu tách theo nơi làm việc:
+     * - Đề tài: PKH (canViewPaymentInboxPkh)
+     * - Tài chính: KH-TC (canViewPaymentInboxTc)
+     */
     canViewPaymentInbox:
       has(PERM.project.contract_manage) ||
+      has(PERM.project.budget_confirm) ||
+      has(PERM.finance.view) ||
+      has(PERM.finance.approve),
+    /** Menu Đề tài → Danh sách yêu cầu tạm ứng (chờ PKH duyệt) */
+    canViewPaymentInboxPkh: has(PERM.project.contract_manage),
+    /** Menu Tài chính → Danh sách yêu cầu tạm ứng (chờ KH-TC thanh toán) */
+    canViewPaymentInboxTc:
+      has(PERM.project.budget_confirm) ||
+      has(PERM.finance.view) ||
+      has(PERM.finance.approve),
+    /**
+     * Menu Tài chính → Nhiệm vụ chờ quyết toán — chỉ KH-TC (QT_CHO_TC).
+     * PKH xử lý QT_CHO_PKH ngay trên tab Quyết toán trong Hợp đồng / Nghiệm thu.
+     */
+    canViewSettlementInbox:
       has(PERM.project.budget_confirm) ||
       has(PERM.finance.view) ||
       has(PERM.finance.approve),
     canApproveOutlineBudget: false,
     canViewOutlineBudgetFlow: false,
     canBudgetConfirm: has(PERM.project.budget_confirm),
-    /** US-05-01 — xem dự thảo hợp đồng */
+    /**
+     * Menu Hợp đồng / Nghiệm thu.
+     * - PKH/BGH/KH-TC: xem toàn trường
+     * - NCV (project.view): xem HĐ mình là chủ nhiệm hoặc thành viên (API lọc)
+     */
     canViewProjectContracts:
       has(PERM.project.contract_manage) ||
       has(PERM.project.budget_propose) ||
@@ -250,6 +274,9 @@ export default function access(initialState: AccessInitialState | undefined) {
       has(PERM.project.selection_manage) ||
       has(PERM.project.outline_approve) ||
       has(PERM.project.approve) ||
+      has(PERM.project.budget_confirm) ||
+      has(PERM.finance.view) ||
+      has(PERM.finance.approve) ||
       has(PERM.project.view),
     canManageProjectContracts:
       has(PERM.project.contract_manage) ||
@@ -290,6 +317,16 @@ export default function access(initialState: AccessInitialState | undefined) {
      * không cần IAM: hệ thống biết chủ nhiệm qua owner nhiệm vụ.
      */
     canViewTaskFinance: canUsePersonalWorkspace,
+    /**
+     * Nhóm menu Tài chính — CNNV (BM.07) hoặc KH-TC inbox tạm ứng/quyết toán.
+     * PKH chỉ cần contract_manage nếu cũng xử lý quyết toán (settlement inbox).
+     */
+    canViewFinanceSection:
+      canUsePersonalWorkspace ||
+      has(PERM.project.contract_manage) ||
+      has(PERM.project.budget_confirm) ||
+      has(PERM.finance.view) ||
+      has(PERM.finance.approve),
     canViewReports: hasAny([
       PERM.report.view,
       PERM.report.view_department,

@@ -367,11 +367,12 @@ export default defineConfig({
           hideInMenu: true,
         },
         {
+          // PKH duyệt tạm ứng (YCKT_PKH) — KH-TC xem ở menu Tài chính
           path: '/projects/payments',
           name: 'Danh sách yêu cầu tạm ứng',
           icon: 'WalletOutlined',
           component: '@/pages/projects/payments',
-          access: 'canViewPaymentInbox',
+          access: 'canViewPaymentInboxPkh',
         },
         {
           path: '/projects/payments/:id',
@@ -468,19 +469,34 @@ export default defineConfig({
       ],
     },
 
-    // Tài chính nhiệm vụ (US-05-02 BM.07) — CNNV theo owner, không gắn IAM
+    // Tài chính: CNNV lập BM.07 + KH-TC inbox tạm ứng / quyết toán
     {
       path: '/finance',
-      name: 'Tài chính nhiệm vụ',
+      name: 'Tài chính',
       icon: 'DollarCircleOutlined',
-      access: 'canViewTaskFinance',
+      access: 'canViewFinanceSection',
       routes: [
         {
           path: '/finance/requests',
           name: 'Tạm ứng & thanh toán',
-          icon: 'WalletOutlined',
+          icon: 'FormOutlined',
           component: '@/pages/finance/requests',
           access: 'canViewTaskFinance',
+        },
+        {
+          // KH-TC xử lý tạm ứng (YCKT_TC) — PKH xem ở menu Đề tài
+          path: '/finance/payments',
+          name: 'Danh sách yêu cầu tạm ứng',
+          icon: 'WalletOutlined',
+          component: '@/pages/projects/payments',
+          access: 'canViewPaymentInboxTc',
+        },
+        {
+          path: '/finance/settlements',
+          name: 'Nhiệm vụ chờ quyết toán',
+          icon: 'AuditOutlined',
+          component: '@/pages/finance/settlements',
+          access: 'canViewSettlementInbox',
         },
         {
           path: '/finance/overview',
@@ -530,7 +546,7 @@ export default defineConfig({
     // Báo cáo & thống kê
     {
       path: '/reports',
-      name: 'Báo cáo & thống kê',
+      name: 'Báo cáo',
       icon: 'BarChartOutlined',
       access: 'canViewReports',
       routes: [
@@ -572,12 +588,13 @@ export default defineConfig({
       hideInMenu: true,
     },
 
-    // Hệ thống - Quản trị hệ thống
+    // Hệ thống — ẩn top menu, mở từ icon bánh răng góc phải (cạnh họ tên)
     {
       path: '/admin',
       name: 'Hệ thống',
       icon: 'SettingOutlined',
       access: 'canViewAdmin',
+      hideInMenu: true,
       routes: [
         // --- Nhóm 1: Người dùng & phân quyền ---
         {

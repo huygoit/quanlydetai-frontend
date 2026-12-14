@@ -799,6 +799,32 @@ export function giaHanGiaiTrinh(outlineId: number, deadline: string) {
   });
 }
 
+/** Dòng inbox quyết toán (PKH / KH-TC) */
+export type NhiemVuQuyetToan = {
+  id: number;
+  projectOutlineId: number;
+  outlineCode?: string | null;
+  outlineTitle?: string | null;
+  ownerName?: string | null;
+  contractId?: number | null;
+  contractNo?: string | null;
+  executionStatus?: string | null;
+  settlementStatus?: string | null;
+  declaredAmount?: number;
+  varianceAck?: boolean;
+  settlementDate?: string | null;
+  settlementReturnReason?: string | null;
+  updatedAt?: string | null;
+};
+
+/** Danh sách nhiệm vụ chờ quyết toán toàn hệ thống */
+export function dsQuyetToanInbox(status?: string) {
+  return get<ApiResponse<NhiemVuQuyetToan[]>>(
+    '/api/module56/final/settlement-inbox',
+    status ? { status } : {},
+  );
+}
+
 export function luuQuyetToan(outlineId: number, body: Record<string, unknown>) {
   return put(`/api/module56/final/${outlineId}/settlement`, body);
 }

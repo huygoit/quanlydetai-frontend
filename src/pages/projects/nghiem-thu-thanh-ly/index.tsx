@@ -1,5 +1,6 @@
 /**
  * Nghiệm thu, thanh lý nhiệm vụ — danh sách HĐ đã ký / đang đánh giá cuối kỳ.
+ * Mặc định chỉ nhiệm vụ mình tham gia; văn phòng có thêm «Tất cả».
  */
 import {
   PROJECT_CONTRACT_STATUS_MAP,
@@ -8,18 +9,32 @@ import {
   type ProjectContractStatus,
 } from '@/services/api/projectContracts';
 import { formatVnd } from '@/utils/format';
-import type { ProColumns } from '@ant-design/pro-components';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { history, useAccess } from '@umijs/max';
-import { Alert, Tag } from 'antd';
+import { Alert, Segmented, Tag } from 'antd';
+import { useRef, useState } from 'react';
 
 const NghiemThuThanhLyPage: React.FC = () => {
   const access = useAccess();
+  const actionRef = useRef<ActionType>();
+  const canXemTatCa = !!(
+    access.canContractManage ||
+    access.canManageProjectContracts ||
+    access.canBghSign ||
+    access.canBudgetConfirm ||
+    access.canConfirmOutlineBudget ||
+    access.canApproveOutlineRevisionBgh
+  );
+  const [scope, setScope] = useState<'mine' | 'all'>('mine');
 
-  if (!access.canViewProjectContracts && !access.canOpenModule56) {
+  if (!access.canViewProjectContracts) {
     return (
       <PageContainer>
-        <Alert type="error" message="Không có quyền." />
+        <Alert
+          type="error"
+          message="Không có quyền xem danh sách nghiệm thu / thanh lý."
+        />
       </PageContainer>
     );
   }
@@ -100,16 +115,34 @@ const NghiemThuThanhLyPage: React.FC = () => {
         message="Đề nghị đánh giá KQNV → hội đồng → biên bản → giải trình / quyết toán → thanh lý"
         description="Tab bắt đầu từ «Hồ sơ đề nghị đánh giá KQNV». Phần hợp đồng / tạm ứng / tiến độ nằm ở menu Hợp đồng nhiệm vụ."
       />
+      {canXemTatCa && (
+        <div style={{ marginBottom: 12 }}>
+          <Segmented
+            value={scope}
+            options={[
+              { label: 'Nhiệm vụ của tôi', value: 'mine' },
+              { label: 'Tất cả', value: 'all' },
+            ]}
+            onChange={(v) => {
+              setScope(v as 'mine' | 'all');
+              actionRef.current?.reload?.();
+            }}
+          />
+        </div>
+      )}
       <ProTable<ProjectContract>
+        actionRef={actionRef}
         rowKey="id"
         columns={columns}
         search={{ labelWidth: 'auto' }}
+        params={{ scope }}
         request={async (params) => {
           const res = await queryProjectContracts({
             page: params.current,
             perPage: params.pageSize,
             keyword: params.contract_no || params.keyword,
             status: (params.status as string | undefined) || 'HOP_DONG_DA_KY',
+            scope: canXemTatCa ? scope : 'mine',
           });
           return {
             data: res.data || [],

@@ -1,5 +1,6 @@
 /**
  * US-05-01 bước 1 — danh sách dự thảo hợp đồng BM.06
+ * Mặc định chỉ nhiệm vụ mình tham gia; văn phòng có thêm «Tất cả».
  */
 import {
   downloadProjectContract,
@@ -10,14 +11,26 @@ import {
 } from '@/services/api/projectContracts';
 import { formatVnd } from '@/utils/format';
 import { DownloadOutlined } from '@ant-design/icons';
-import type { ProColumns } from '@ant-design/pro-components';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { history, useAccess } from '@umijs/max';
-import { Alert, Button, message, Space, Tag } from 'antd';
+import { Alert, Button, message, Segmented, Space, Tag } from 'antd';
 import dayjs from 'dayjs';
+import { useRef, useState } from 'react';
 
 const ProjectContractsPage: React.FC = () => {
   const access = useAccess();
+  const actionRef = useRef<ActionType>();
+  /** PKH / BGH / KH-TC mới được xem toàn trường */
+  const canXemTatCa = !!(
+    access.canContractManage ||
+    access.canManageProjectContracts ||
+    access.canBghSign ||
+    access.canBudgetConfirm ||
+    access.canConfirmOutlineBudget ||
+    access.canApproveOutlineRevisionBgh
+  );
+  const [scope, setScope] = useState<'mine' | 'all'>('mine');
 
   if (!access.canViewProjectContracts) {
     return (
@@ -150,16 +163,34 @@ const ProjectContractsPage: React.FC = () => {
         message="Hệ thống tự sinh dự thảo khi lãnh đạo phê duyệt thuyết minh."
         description="Mở chi tiết để phân bổ mục chi, trình CNNV, BGH ký và phát hành. Sau khi đã ký: tạm ứng / tiến độ / điều chỉnh / mua sắm / hồ sơ đề nghị ĐGKQNV. Nghiệm thu → thanh lý nằm ở menu «Nghiệm thu, thanh lý nhiệm vụ»."
       />
+      {canXemTatCa && (
+        <div style={{ marginBottom: 12 }}>
+          <Segmented
+            value={scope}
+            options={[
+              { label: 'Nhiệm vụ của tôi', value: 'mine' },
+              { label: 'Tất cả', value: 'all' },
+            ]}
+            onChange={(v) => {
+              setScope(v as 'mine' | 'all');
+              actionRef.current?.reload?.();
+            }}
+          />
+        </div>
+      )}
       <ProTable<ProjectContract>
+        actionRef={actionRef}
         rowKey="id"
         columns={columns}
         search={{ labelWidth: 'auto' }}
+        params={{ scope }}
         request={async (params) => {
           const res = await queryProjectContracts({
             page: params.current,
             perPage: params.pageSize,
             keyword: params.contract_no || params.keyword,
             status: params.status as string | undefined,
+            scope: canXemTatCa ? scope : 'mine',
           });
           return {
             data: res.data || [],

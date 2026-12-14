@@ -128,7 +128,7 @@ const FinanceRequestsPage: React.FC = () => {
 
   return (
     <PageContainer
-      title="Tài chính nhiệm vụ"
+      title="Tài chính"
       subTitle="Lập giấy đề nghị tạm ứng / thanh toán (BM.07)"
     >
       <Alert

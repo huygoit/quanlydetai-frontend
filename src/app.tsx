@@ -2,6 +2,7 @@
  * Runtime Config - Umi Max
  * Theo specs/auth-login.md + specs/layout-branding.md
  */
+import AdminSettingsGear from '@/components/AdminSettingsGear';
 import NotificationBell from '@/components/NotificationBell';
 import {
   logout as apiLogout,
@@ -579,7 +580,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState }) => {
       if (!item.path || item.isUrl) return dom;
       return <Link to={item.path}>{dom}</Link>;
     },
-    // Header bên phải: Chuông thông báo + User info + Logout
+    // Header bên phải: Chuông + bánh răng Hệ thống + Họ tên
     actionsRender: () => {
       if (!currentUser) return [];
 
@@ -674,6 +675,8 @@ export const layout: RunTimeLayoutConfig = ({ initialState }) => {
             </span>
           </Space>
         </Dropdown>,
+        // Sát góc trên bên phải
+        <AdminSettingsGear key="admin-settings" />,
       ];
     },
     // Logout handler

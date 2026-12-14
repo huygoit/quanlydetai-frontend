@@ -147,6 +147,8 @@ export async function queryProjectContracts(params?: {
   perPage?: number;
   status?: string;
   keyword?: string;
+  /** mine = chỉ nhiệm vụ mình tham gia (mặc định); all = toàn trường (văn phòng) */
+  scope?: 'mine' | 'all';
 }): Promise<PaginatedResponse<ProjectContract>> {
   return get<PaginatedResponse<ProjectContract>>(
     '/api/project-contracts',

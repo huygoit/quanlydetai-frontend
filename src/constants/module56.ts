@@ -109,6 +109,15 @@ export const NHAN_XEP_LOAI = {
   KHONG_DAT: 'Không đạt',
 };
 
+/** Trạng thái quyết toán kinh phí */
+export const NHAN_QT: Record<string, string> = {
+  QT_DRAFT: 'Nháp',
+  QT_CHO_PKH: 'Chờ PKH&HTQT',
+  QT_CHO_TC: 'Chờ KH-TC',
+  QT_BS: 'Cần bổ sung',
+  QT_DONE: 'Đã quyết toán',
+};
+
 export function nhanMuc(code: string) {
   return nhanKhoanChi(code);
 }

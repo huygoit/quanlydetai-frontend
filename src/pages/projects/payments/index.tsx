@@ -1,5 +1,7 @@
 /**
- * Menu Danh sách tạm ứng — Phòng Khoa học (YCKT_PKH) và Kế toán KH-TC (YCKT_TC).
+ * Danh sách tạm ứng — dùng chung 2 menu:
+ * - Đề tài (/projects/payments): góc nhìn PKH (mặc định YCKT_PKH)
+ * - Tài chính (/finance/payments): góc nhìn KH-TC (mặc định YCKT_TC)
  */
 import { NHAN_LOAI_CHI, NHAN_YCKT, nhanMuc } from '@/constants/module56';
 import { dsPhieuChiInbox, type PhieuChi } from '@/services/api/module56';
@@ -10,7 +12,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
-import { history, useAccess } from '@umijs/max';
+import { history, useAccess, useLocation } from '@umijs/max';
 import {
   Button,
   Card,
@@ -42,18 +44,23 @@ function baoLoi(e: any) {
 
 const PaymentsInboxPage: React.FC = () => {
   const access = useAccess();
+  const location = useLocation();
+  // Vào từ menu Tài chính → góc KH-TC; vào từ Đề tài → góc PKH
+  const tuMenuTaiChinh = location.pathname.startsWith('/finance/payments');
   const isPkh = !!access.canContractManage;
   const isTc = !!(access.canBudgetConfirm || access.canConfirmOutlineBudget);
+  // Ưu tiên ngữ cảnh menu; nếu dual-role thì đúng tab theo nơi mở
+  const gocPkh = tuMenuTaiChinh ? false : isPkh;
+  const listFrom = tuMenuTaiChinh ? '/finance/payments' : '/projects/payments';
 
-  // Mặc định lọc đúng trạng thái cần xử lý theo vai trò
-  const defaultStatus = isPkh ? 'YCKT_PKH' : 'YCKT_TC';
+  const defaultStatus = gocPkh ? 'YCKT_PKH' : 'YCKT_TC';
   const [status, setStatus] = useState<string>(defaultStatus);
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<PhieuChi[]>([]);
   const [loading, setLoading] = useState(false);
 
   const tabOptions = useMemo(() => {
-    if (isPkh) {
+    if (gocPkh) {
       return [
         { label: 'Chờ PKH', value: 'YCKT_PKH' },
         { label: 'Chờ KH-TC', value: 'YCKT_TC' },
@@ -69,7 +76,12 @@ const PaymentsInboxPage: React.FC = () => {
       { label: 'Từ chối', value: 'YCKT_TU_CHOI' },
       { label: 'Tất cả', value: 'ALL' },
     ];
-  }, [isPkh]);
+  }, [gocPkh]);
+
+  // Đổi menu (Đề tài ↔ Tài chính) thì reset bộ lọc đúng góc nhìn
+  useEffect(() => {
+    setStatus(defaultStatus);
+  }, [defaultStatus]);
 
   const taiDanhSach = useCallback(async (st: string) => {
     setLoading(true);
@@ -220,7 +232,7 @@ const PaymentsInboxPage: React.FC = () => {
             icon={<EyeOutlined />}
             onClick={() =>
               history.push(`/projects/payments/${r.id}`, {
-                from: '/projects/payments',
+                from: listFrom,
               })
             }
           >
