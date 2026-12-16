@@ -42,6 +42,9 @@ import {
   deleteProposal,
   unitReviewProposal,
   unitReturnProposal,
+  markProposalValid,
+  requestProposalSupplement,
+  rejectProposalByPkh,
   getPendingUnitProposalCount,
   PROPOSAL_STATUS_MAP,
   LEVEL_OPTIONS,
@@ -73,9 +76,13 @@ const ProjectRegisterPage: React.FC = () => {
   const [audits, setAudits] = useState<ProposalAudit[]>([]);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnTarget, setReturnTarget] = useState<ProjectProposal | null>(null);
+  const [boSungOpen, setBoSungOpen] = useState(false);
+  const [loaiOpen, setLoaiOpen] = useState(false);
   const [pendingUnitCount, setPendingUnitCount] = useState(0);
   const [unitActing, setUnitActing] = useState(false);
   const [returnForm] = Form.useForm();
+  const [boSungForm] = Form.useForm();
+  const [loaiForm] = Form.useForm();
   const [unitOptions, setUnitOptions] = useState<SelectOption[]>([]);
   const [fieldOptions, setFieldOptions] = useState<SelectOption[]>([]);
   const [levelOptions, setLevelOptions] = useState(LEVEL_OPTIONS);
@@ -113,6 +120,50 @@ const ProjectRegisterPage: React.FC = () => {
   /** Trưởng đơn vị xử lý khi hồ sơ đang Chờ Khoa */
   const coTheXuLyKhoa = (p: ProjectProposal | null | undefined) =>
     Boolean(canUnitReview) && (p?.status === 'SUBMITTED' || p?.status === 'UNIT_REVIEWED');
+
+  /** PKH xử lý khi hồ sơ đã sang Chờ PKH (kể cả mã cũ UNIT_REVIEWED) hoặc vẫn Chờ Khoa */
+  const coTheXuLyPkh = (p: ProjectProposal | null | undefined) =>
+    Boolean(canPkhReview) &&
+    (p?.status === 'CHO_PKH' || p?.status === 'UNIT_REVIEWED' || p?.status === 'SUBMITTED');
+
+  const nutXuLyPkh = (record: ProjectProposal | null) => {
+    if (!record || !coTheXuLyPkh(record)) return null;
+    return (
+      <Space size={8} wrap>
+        <Button
+          danger
+          size="small"
+          icon={<CloseCircleOutlined />}
+          loading={unitActing}
+          onClick={() => {
+            loaiForm.resetFields();
+            setLoaiOpen(true);
+          }}
+        >
+          Loại
+        </Button>
+        <Button
+          size="small"
+          loading={unitActing}
+          onClick={() => {
+            boSungForm.resetFields();
+            setBoSungOpen(true);
+          }}
+        >
+          Yêu cầu bổ sung
+        </Button>
+        <Button
+          type="primary"
+          size="small"
+          icon={<CheckCircleOutlined />}
+          loading={unitActing}
+          onClick={() => xuLyHopLe(record)}
+        >
+          Duyệt hợp lệ
+        </Button>
+      </Space>
+    );
+  };
 
   const nutXuLyKhoa = (record: ProjectProposal | null) => {
     if (!record || !coTheXuLyKhoa(record)) return null;
@@ -169,6 +220,29 @@ const ProjectRegisterPage: React.FC = () => {
     }
   };
 
+  /** PKH xác nhận hồ sơ hợp lệ */
+  const xuLyHopLe = (record: ProjectProposal) => {
+    Modal.confirm({
+      title: 'Duyệt hợp lệ',
+      content: 'Xác nhận hồ sơ này hợp lệ và chuyển sang danh mục xét chọn?',
+      okText: 'Duyệt hợp lệ',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        setUnitActing(true);
+        try {
+          await markProposalValid(record.id);
+          message.success('Đã duyệt hợp lệ');
+          await sauKhiXuLyKhoa(record.id);
+        } catch (e: any) {
+          message.error(e?.data?.message || e?.message || 'Duyệt hợp lệ thất bại');
+          throw e;
+        } finally {
+          setUnitActing(false);
+        }
+      },
+    });
+  };
+
   /** Khoa duyệt → Chờ PKH */
   const handleUnitApprove = (record: ProjectProposal) => {
     Modal.confirm({
@@ -213,6 +287,16 @@ const ProjectRegisterPage: React.FC = () => {
       setAudits([]);
     }
   };
+
+  // Dashboard «Xét duyệt» mở thẳng hồ sơ: /projects/register?id=
+  useEffect(() => {
+    const raw = new URLSearchParams(location.search).get('id');
+    const id = Number(raw);
+    if (!raw || !Number.isFinite(id) || id <= 0) return;
+    void handleView({ id } as ProjectProposal);
+    // Chỉ chạy lại khi query đổi, không theo handleView
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
   const handleSubmit = (record: ProjectProposal) => {
     Modal.confirm({
@@ -479,28 +563,15 @@ const ProjectRegisterPage: React.FC = () => {
         open={drawerVisible}
         onClose={() => setDrawerVisible(false)}
         destroyOnClose
-        extra={nutXuLyKhoa(selectedProposal)}
+        extra={
+          <Space size={8} wrap>
+            {nutXuLyKhoa(selectedProposal)}
+            {nutXuLyPkh(selectedProposal)}
+          </Space>
+        }
       >
         {selectedProposal && (
           <>
-            {canUnitReview &&
-              selectedProposal.status !== 'SUBMITTED' &&
-              selectedProposal.status !== 'UNIT_REVIEWED' && (
-                <div
-                  style={{
-                    marginBottom: 16,
-                    padding: 12,
-                    background: '#fffbe6',
-                    border: '1px solid #ffe58f',
-                    borderRadius: 8,
-                    color: '#876800',
-                  }}
-                >
-                  Nút Duyệt / Yêu cầu chỉnh sửa chỉ hiện khi đề xuất ở trạng thái{' '}
-                  <strong>Chờ Khoa</strong> (hiện tại:{' '}
-                  {PROPOSAL_STATUS_MAP[selectedProposal.status]?.label || selectedProposal.status}).
-                </div>
-              )}
             <Descriptions
               column={1}
               bordered
@@ -625,6 +696,81 @@ const ProjectRegisterPage: React.FC = () => {
               maxLength={2000}
               showCount
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Yêu cầu bổ sung đề xuất"
+        open={boSungOpen}
+        onCancel={() => {
+          setBoSungOpen(false);
+          boSungForm.resetFields();
+        }}
+        confirmLoading={unitActing}
+        okText="Gửi yêu cầu"
+        onOk={async () => {
+          const values = await boSungForm.validateFields();
+          if (!selectedProposal) return;
+          setUnitActing(true);
+          try {
+            await requestProposalSupplement(selectedProposal.id, values.note);
+            message.success('Đã gửi yêu cầu bổ sung');
+            setBoSungOpen(false);
+            boSungForm.resetFields();
+            await sauKhiXuLyKhoa(selectedProposal.id);
+          } catch (e: any) {
+            message.error(e?.data?.message || e?.message || 'Yêu cầu bổ sung thất bại');
+          } finally {
+            setUnitActing(false);
+          }
+        }}
+      >
+        <Form form={boSungForm} layout="vertical">
+          <Form.Item
+            name="note"
+            label="Nội dung cần bổ sung"
+            rules={[{ required: true, message: 'Nhập nội dung cần bổ sung' }]}
+          >
+            <Input.TextArea rows={5} maxLength={4000} showCount placeholder="Nội dung cần bổ sung..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Loại đề xuất"
+        open={loaiOpen}
+        onCancel={() => {
+          setLoaiOpen(false);
+          loaiForm.resetFields();
+        }}
+        confirmLoading={unitActing}
+        okText="Loại"
+        okButtonProps={{ danger: true }}
+        onOk={async () => {
+          const values = await loaiForm.validateFields();
+          if (!selectedProposal) return;
+          setUnitActing(true);
+          try {
+            await rejectProposalByPkh(selectedProposal.id, values.reason);
+            message.success('Đã loại hồ sơ');
+            setLoaiOpen(false);
+            loaiForm.resetFields();
+            await sauKhiXuLyKhoa(selectedProposal.id);
+          } catch (e: any) {
+            message.error(e?.data?.message || e?.message || 'Loại hồ sơ thất bại');
+          } finally {
+            setUnitActing(false);
+          }
+        }}
+      >
+        <Form form={loaiForm} layout="vertical">
+          <Form.Item
+            name="reason"
+            label="Lý do loại"
+            rules={[{ required: true, message: 'Nhập lý do loại' }]}
+          >
+            <Input.TextArea rows={5} maxLength={4000} showCount placeholder="Lý do loại hồ sơ..." />
           </Form.Item>
         </Form>
       </Modal>

@@ -183,6 +183,31 @@ export async function unitReturnProposal(
   return post<ApiResponse<ProjectProposal>>(`/api/project-proposals/${id}/unit-return`, { reason });
 }
 
+/** PKH xác nhận hồ sơ hợp lệ */
+export async function markProposalValid(id: number): Promise<ApiResponse<ProjectProposal>> {
+  return post<ApiResponse<ProjectProposal>>(`/api/project-proposals/${id}/mark-valid`);
+}
+
+/** PKH yêu cầu bổ sung */
+export async function requestProposalSupplement(
+  id: number,
+  note: string,
+): Promise<ApiResponse<ProjectProposal>> {
+  return post<ApiResponse<ProjectProposal>>(`/api/project-proposals/${id}/request-supplement`, {
+    note,
+  });
+}
+
+/** PKH loại hồ sơ */
+export async function rejectProposalByPkh(
+  id: number,
+  reason: string,
+): Promise<ApiResponse<ProjectProposal>> {
+  return post<ApiResponse<ProjectProposal>>(`/api/project-proposals/${id}/reject-by-pkh`, {
+    reason,
+  });
+}
+
 /** GV gửi lại sau yêu cầu bổ sung — form đăng ký còn dùng */
 export async function resubmitProposalToPkh(id: number): Promise<ApiResponse<ProjectProposal>> {
   return post<ApiResponse<ProjectProposal>>(`/api/project-proposals/${id}/resubmit-to-pkh`);

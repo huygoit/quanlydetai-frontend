@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hướng dẫn sử dụng — Luồng quyết toán kinh phí</title>
+  <style>
+    :root {
+      --ink: #1a2332;
+      --muted: #5a6577;
+      --line: #d9e0ea;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --accent: #0b6bcb;
+      --accent-soft: #e8f2fc;
+      --ok: #1b7a3d;
+      --warn: #b45309;
+      --danger: #b42318;
+      --ok-bg: #e8f8ee;
+      --warn-bg: #fff7e8;
+      --danger-bg: #fef0ee;
+      --info-bg: #eef4ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    header.hero {
+      background: linear-gradient(135deg, #0b3d6e 0%, #0b6bcb 55%, #3d9be8 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 28px rgba(11, 61, 110, 0.22);
+    }
+
+    header.hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header.hero p {
+      margin: 0;
+      opacity: 0.92;
+      max-width: 640px;
+    }
+
+    nav.toc {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 22px;
+    }
+
+    nav.toc strong {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    nav.toc ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    nav.toc a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    nav.toc a:hover { color: var(--accent); text-decoration: underline; }
+
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px 22px 22px;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+      color: #0b3d6e;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 1.05rem;
+      color: #123a63;
+    }
+
+    p { margin: 0 0 10px; color: var(--ink); }
+    ul, ol { margin: 0 0 12px; padding-left: 22px; }
+    li { margin-bottom: 4px; }
+
+    .muted { color: var(--muted); }
+
+    .flow {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 16px 18px;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.45;
+      margin: 10px 0 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 4px;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--accent-soft);
+      color: #0b3d6e;
+      font-weight: 600;
+    }
+
+    tr:nth-child(even) td { background: #fafbfd; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tag-draft { background: #eef2f7; color: #475569; }
+    .tag-pkh { background: var(--info-bg); color: #1d4ed8; }
+    .tag-tc { background: var(--warn-bg); color: var(--warn); }
+    .tag-bs { background: var(--danger-bg); color: var(--danger); }
+    .tag-done { background: var(--ok-bg); color: var(--ok); }
+
+    .callout {
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      border: 1px solid var(--line);
+    }
+
+    .callout.info { background: var(--info-bg); border-color: #c7d7f5; }
+    .callout.warn { background: var(--warn-bg); border-color: #f0d3a8; }
+    .callout.ok { background: var(--ok-bg); border-color: #b7e4c7; }
+
+    .role {
+      border-left: 4px solid var(--accent);
+      padding-left: 12px;
+      margin-top: 8px;
+    }
+
+    .role.pkh { border-left-color: #1d4ed8; }
+    .role.tc { border-left-color: #b45309; }
+    .role.cnnv { border-left-color: #0f766e; }
+
+    footer {
+      margin-top: 8px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media print {
+      body { background: #fff; }
+      .wrap { padding: 0; max-width: none; }
+      header.hero { box-shadow: none; }
+      section, nav.toc { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>Hướng dẫn sử dụng — Luồng quyết toán kinh phí</h1>
+      <p>
+        Dành cho <strong>Chủ nhiệm nhiệm vụ (CNNV)</strong>,
+        <strong>Phòng Khoa học &amp; HTQT (PKH)</strong> và
+        <strong>Kế hoạch – Tài chính (KH-TC)</strong>.
+      </p>
+    </header>
+
+    <nav class="toc">
+      <strong>Mục lục</strong>
+      <ol>
+        <li><a href="#s1">Quyết toán là gì?</a></li>
+        <li><a href="#s2">Sơ đồ luồng</a></li>
+        <li><a href="#s3">Điều kiện mở quyết toán</a></li>
+        <li><a href="#s4">Hướng dẫn theo từng vai trò</a></li>
+        <li><a href="#s5">Chênh lệch sổ chi</a></li>
+        <li><a href="#s6">Sau khi quyết toán xong</a></li>
+        <li><a href="#s7">Câu hỏi thường gặp</a></li>
+        <li><a href="#s8">Tóm tắt nhanh</a></li>
+      </ol>
+    </nav>
+
+    <section id="s1">
+      <h2>1. Quyết toán là gì?</h2>
+      <p>
+        Sau khi nhiệm vụ <strong>đạt yêu cầu</strong> (biên bản đánh giá cuối kỳ)
+        hoặc <strong>đã hoàn tất giải trình</strong>, hệ thống mở bước
+        <strong>quyết toán kinh phí</strong>.
+      </p>
+      <p>
+        CNNV lập hồ sơ quyết toán → PKH kiểm tra → KH-TC xác nhận.
+        Khi KH-TC xác nhận xong, nhiệm vụ chuyển sang
+        <strong>chờ thanh lý hợp đồng</strong>.
+      </p>
+    </section>
+
+    <section id="s2">
+      <h2>2. Sơ đồ luồng</h2>
+      <div class="flow">Đạt yêu cầu / Giải trình được Chủ tịch xác nhận
+        ↓
+  CNNV lập &amp; nộp hồ sơ quyết toán
+        ↓
+  Chờ PKH kiểm tra  (QT_CHO_PKH)
+        ↓
+   ┌────┴────┐
+   │         │
+ Đồng ý    Trả bổ sung → CNNV sửa → nộp lại
+   ↓
+  Chờ KH-TC thẩm định  (QT_CHO_TC)
+        ↓
+   ┌────┴────┐
+   │         │
+ Xác nhận  Trả bổ sung → CNNV sửa → nộp lại (qua PKH)
+   ↓
+  Đã quyết toán → mở thanh lý</div>
+
+      <h3>Trạng thái trên màn hình</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Nhãn</th>
+            <th>Ý nghĩa</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag tag-draft">Nháp</span></td>
+            <td>CNNV đang soạn, chưa nộp</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-pkh">Chờ PKH&amp;HTQT</span></td>
+            <td>Đã nộp, chờ Phòng Khoa học</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-tc">Chờ KH-TC</span></td>
+            <td>PKH đã chuyển, chờ kế toán</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-bs">Cần bổ sung</span></td>
+            <td>Bị trả về, CNNV phải sửa và nộp lại</td>
+          </tr>
+          <tr>
+            <td><span class="tag tag-done">Đã quyết toán</span></td>
+            <td>KH-TC đã xác nhận</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="s3">
+      <h2>3. Điều kiện mở quyết toán</h2>
+      <p>Hồ sơ chỉ mở tab <strong>Quyết toán</strong> khi:</p>
+      <ol>
+        <li>Biên bản đánh giá xếp loại <strong>Đạt yêu cầu</strong>, <strong>hoặc</strong></li>
+        <li>
+          Xếp loại <strong>Cần bổ sung</strong> nhưng đã giải trình và
+          <strong>Chủ tịch hội đồng xác nhận</strong> xong.
+        </li>
+      </ol>
+      <div class="callout info">
+        Khi đủ điều kiện, trạng thái triển khai là <strong>Chờ quyết toán</strong>.
+      </div>
+    </section>
+
+    <section id="s4">
+      <h2>4. Hướng dẫn theo từng vai trò</h2>
+
+      <div class="role cnnv">
+        <h3>4.1. Chủ nhiệm nhiệm vụ (CNNV)</h3>
+        <p><strong>Vào đâu</strong></p>
+        <ul>
+          <li>
+            <strong>Nghiệm thu, thanh lý nhiệm vụ</strong> → chọn hợp đồng → tab
+            <strong>Quyết toán</strong>
+          </li>
+          <li>Hoặc từ thông báo hệ thống (có link sẵn)</li>
+        </ul>
+        <p><strong>Việc cần làm</strong></p>
+        <ol>
+          <li>Khai số tiền quyết toán theo từng <strong>khoản chi</strong>.</li>
+          <li>
+            Với khoản có số tiền &gt; 0: upload <strong>chứng từ scan</strong>
+            (file đính kèm theo từng dòng).
+          </li>
+          <li>
+            Upload <strong>bảng quyết toán tổng hợp</strong> (Excel/PDF) —
+            bắt buộc khi nộp.
+          </li>
+          <li>
+            Bấm <strong>Lưu nháp</strong> nếu chưa xong, hoặc
+            <strong>Nộp quyết toán</strong> khi đủ hồ sơ.
+          </li>
+        </ol>
+        <p><strong>Khi bị trả bổ sung</strong></p>
+        <ul>
+          <li>Đọc lý do trên banner cảnh báo.</li>
+          <li>Sửa số liệu / bổ sung chứng từ / thay bảng tổng hợp.</li>
+          <li>Nộp lại → hồ sơ quay về <strong>Chờ PKH</strong>.</li>
+        </ul>
+        <div class="callout warn">
+          Chỉ sửa được khi trạng thái là <strong>Nháp</strong> hoặc
+          <strong>Cần bổ sung</strong>. Sau <strong>Đã quyết toán</strong>
+          không chỉnh sửa nữa.
+        </div>
+      </div>
+
+      <div class="role pkh">
+        <h3>4.2. Phòng Khoa học &amp; HTQT (PKH)</h3>
+        <p><strong>Vào đâu</strong></p>
+        <ul>
+          <li>
+            Menu <strong>Đề tài</strong> →
+            <strong>Nghiệm thu, thanh lý nhiệm vụ</strong>
+            (hoặc <strong>Hợp đồng nhiệm vụ</strong>) → mở hồ sơ → tab
+            <strong>Quyết toán</strong>
+          </li>
+          <li>
+            Hoặc bấm link trong thông báo
+            <em>«Hồ sơ quyết toán chờ PKH&amp;HTQT kiểm tra»</em>
+          </li>
+        </ul>
+        <p>
+          <strong>Việc cần làm</strong> khi trạng thái
+          <span class="tag tag-pkh">Chờ PKH&amp;HTQT</span>
+        </p>
+        <ol>
+          <li>Đối chiếu số khai với sổ chi / chứng từ / bảng tổng hợp.</li>
+          <li>
+            Nếu số khai <strong>lệch sổ chi</strong>: bấm
+            <strong>Xác nhận chênh lệch</strong>, nhập lý do —
+            <strong>bắt buộc</strong> trước khi chuyển tiếp.
+          </li>
+          <li>
+            Chọn một trong hai:
+            <ul>
+              <li><strong>Chuyển KH-TC</strong> — hồ sơ sang bước kế toán.</li>
+              <li>
+                <strong>Trả bổ sung</strong> — nhập lý do; CNNV phải sửa và nộp lại.
+              </li>
+            </ul>
+          </li>
+        </ol>
+        <div class="callout info">
+          PKH <strong>không cần</strong> menu inbox riêng cho quyết toán —
+          làm trực tiếp trên hồ sơ hợp đồng / nghiệm thu.
+        </div>
+      </div>
+
+      <div class="role tc">
+        <h3>4.3. Kế hoạch – Tài chính (KH-TC)</h3>
+        <p><strong>Vào đâu</strong></p>
+        <ol>
+          <li>
+            <strong>Tài chính</strong> →
+            <strong>Nhiệm vụ chờ quyết toán</strong>
+            (mặc định lọc <strong>Chờ KH-TC</strong>), hoặc
+          </li>
+          <li>Mở hồ sơ nghiệm thu / hợp đồng → tab <strong>Quyết toán</strong>, hoặc</li>
+          <li>
+            Link trong thông báo
+            <em>«Quyết toán chờ KH-TC thẩm định»</em>
+          </li>
+        </ol>
+        <p>
+          <strong>Việc cần làm</strong> khi trạng thái
+          <span class="tag tag-tc">Chờ KH-TC</span>
+        </p>
+        <ol>
+          <li>Kiểm tra hồ sơ quyết toán.</li>
+          <li>
+            Nếu còn lệch sổ và chưa ghi nhận: bấm
+            <strong>Xác nhận chênh lệch</strong> (nhập lý do).
+          </li>
+          <li>
+            Chọn một trong hai:
+            <ul>
+              <li>
+                <strong>Xác nhận quyết toán</strong> — chọn ngày quyết toán →
+                hệ thống ghi sổ và mở <strong>thanh lý</strong>.
+              </li>
+              <li>
+                <strong>Từ chối / yêu cầu bổ sung</strong> — nhập lý do;
+                CNNV sửa rồi nộp lại (qua PKH).
+              </li>
+            </ul>
+          </li>
+        </ol>
+
+        <h3>Menu Tài chính liên quan</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Menu</th>
+              <th>Mục đích</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Tạm ứng &amp; thanh toán</td>
+              <td>CNNV lập yêu cầu tạm ứng / thanh toán</td>
+            </tr>
+            <tr>
+              <td>Danh sách yêu cầu tạm ứng</td>
+              <td>KH-TC xử lý phiếu tạm ứng (chờ KH-TC)</td>
+            </tr>
+            <tr>
+              <td>Nhiệm vụ chờ quyết toán</td>
+              <td>KH-TC xử lý quyết toán (chờ KH-TC)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="s5">
+      <h2>5. Chênh lệch sổ chi</h2>
+      <p>
+        Hệ thống so sánh <strong>số khai quyết toán</strong> với
+        <strong>số đã chi trên sổ</strong>.
+      </p>
+      <ul>
+        <li>Trùng khớp → duyệt bình thường.</li>
+        <li>
+          Lệch → phải <strong>Xác nhận chênh lệch</strong> (kèm lý do) trước khi
+          PKH chuyển KH-TC hoặc KH-TC xác nhận.
+        </li>
+        <li>
+          Khi CNNV nộp lại hồ sơ, trạng thái xác nhận chênh lệch được
+          <strong>reset</strong> — nếu vẫn lệch phải xác nhận lại.
+        </li>
+      </ul>
+    </section>
+
+    <section id="s6">
+      <h2>6. Sau khi quyết toán xong</h2>
+      <ul>
+        <li>Trạng thái quyết toán: <span class="tag tag-done">Đã quyết toán</span>.</li>
+        <li>Nhiệm vụ chuyển <strong>Chờ thanh lý</strong>.</li>
+        <li>PKH lập / trình thanh lý trên tab <strong>Thanh lý hợp đồng</strong>.</li>
+        <li>Thông báo gửi PKH và CNNV.</li>
+      </ul>
+      <div class="callout ok">
+        Quyết toán xong mới mở được bước thanh lý hợp đồng.
+      </div>
+    </section>
+
+    <section id="s7">
+      <h2>7. Câu hỏi thường gặp</h2>
+
+      <p><strong>Hỏi: Không thấy tab Quyết toán?</strong></p>
+      <p class="muted">
+        → Chưa đạt điều kiện (chưa Đạt / chưa xong giải trình). Kiểm tra tab
+        Đánh giá / Giải trình trước.
+      </p>
+
+      <p><strong>Hỏi: Nộp báo lỗi thiếu bảng tổng hợp?</strong></p>
+      <p class="muted">
+        → Bắt buộc upload file Excel/PDF bảng quyết toán tổng hợp.
+      </p>
+
+      <p><strong>Hỏi: Nộp báo thiếu chứng từ?</strong></p>
+      <p class="muted">
+        → Mọi khoản chi có số tiền &gt; 0 đều phải có ít nhất một file chứng từ.
+      </p>
+
+      <p><strong>Hỏi: PKH bấm Chuyển KH-TC bị chặn?</strong></p>
+      <p class="muted">
+        → Còn chênh lệch sổ chi chưa xác nhận. Bấm
+        <strong>Xác nhận chênh lệch</strong> trước.
+      </p>
+
+      <p><strong>Hỏi: KH-TC không thấy menu Nhiệm vụ chờ quyết toán?</strong></p>
+      <p class="muted">
+        → Tài khoản cần quyền kế toán. Liên hệ admin IAM.
+      </p>
+
+      <p><strong>Hỏi: PKH có thấy menu quyết toán bên Tài chính không?</strong></p>
+      <p class="muted">
+        → Không cần. PKH xử lý trên <strong>Nghiệm thu / Hợp đồng</strong>.
+        Menu <strong>Nhiệm vụ chờ quyết toán</strong> dành cho KH-TC.
+      </p>
+    </section>
+
+    <section id="s8">
+      <h2>8. Tóm tắt nhanh</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Ai</th>
+            <th>Làm gì</th>
+            <th>Ở đâu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>CNNV</td>
+            <td>Lập, nộp, bổ sung hồ sơ QT</td>
+            <td>Tab Quyết toán trên hồ sơ</td>
+          </tr>
+          <tr>
+            <td>PKH</td>
+            <td>Kiểm tra, xác nhận lệch, chuyển TC / trả BS</td>
+            <td>Nghiệm thu / Hợp đồng → tab Quyết toán</td>
+          </tr>
+          <tr>
+            <td>KH-TC</td>
+            <td>Thẩm định, xác nhận QT / trả BS</td>
+            <td>Tài chính → Nhiệm vụ chờ quyết toán</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      Cập nhật theo nghiệp vụ Module 6 — quyết toán kinh phí.
+      · In trang này (Ctrl+P) nếu cần bản giấy / PDF.
+    </footer>
+  </div>
+</body>
+</html>

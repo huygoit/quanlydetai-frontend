@@ -18,7 +18,6 @@ import {
   Row,
   Skeleton,
   Space,
-  Steps,
   Tag,
   Timeline,
   Typography,
@@ -26,7 +25,6 @@ import {
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
-  ArrowRightOutlined,
   AuditOutlined,
   BellOutlined,
   BulbOutlined,
@@ -43,19 +41,17 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { useEffect, useState, useRef } from 'react';
-import { useModel } from '@umijs/max';
+import { history, useModel } from '@umijs/max';
 import {
   fetchHomeSummary,
   fetchHomeTasks,
   fetchHomeIdeas,
-  fetchWorkflowSteps,
   fetchPendingProposals,
   fetchDelayedProjects,
   type HomeSummaryCard,
   type HomeTaskItem,
   type HomeIdeaShort,
   type HomeProjectShort,
-  type WorkflowStep,
 } from '@/services/api/home';
 import styles from './HomeForPhongKH.less';
 
@@ -226,103 +222,6 @@ const KPICard: React.FC<KPICardProps> = ({ card, loading, delay = 0 }) => {
   );
 };
 
-// ============ WORKFLOW PANEL COMPONENT ============
-// Spec 4.2: Sơ loại → 2A → 2B → GĐ3 → GĐ4
-
-interface WorkflowPanelProps {
-  steps: WorkflowStep[];
-  loading?: boolean;
-}
-
-const WorkflowPanel: React.FC<WorkflowPanelProps> = ({ steps, loading }) => {
-  if (loading) {
-    return <Skeleton active paragraph={{ rows: 4 }} />;
-  }
-
-  const currentStep = steps.findIndex((s) => s.status === 'process');
-
-  // Workflow icons
-  const getStepIcon = (key: string) => {
-    const icons: Record<string, React.ReactNode> = {
-      idea_review: <FileSearchOutlined />,
-      council_2a: <TeamOutlined />,
-      scoring_2b: <AuditOutlined />,
-      tracking_gd3: <ProjectOutlined />,
-      acceptance_gd4: <SafetyCertificateOutlined />,
-    };
-    return icons[key] || <FileTextOutlined />;
-  };
-
-  return (
-    <div className={styles.workflowPanel}>
-      {/* Steps view */}
-      <Steps
-        current={currentStep >= 0 ? currentStep : 0}
-        className={styles.workflowSteps}
-        items={steps.map((step) => ({
-          title: (
-            <div className={styles.stepTitle}>
-              <span>{step.title}</span>
-              {step.count > 0 && (
-                <Badge
-                  count={step.count}
-                  style={{
-                    backgroundColor:
-                      step.status === 'process' ? '#1890ff' : '#d9d9d9',
-                    marginLeft: 8,
-                  }}
-                />
-              )}
-            </div>
-          ),
-          description: step.description,
-          status: step.status,
-          icon: getStepIcon(step.key),
-        }))}
-      />
-
-      {/* Action cards */}
-      <div className={styles.workflowCards}>
-        {steps
-          .filter((s) => s.count > 0)
-          .map((step) => (
-            <div
-              key={step.key}
-              className={`${styles.workflowCard} ${
-                step.status === 'process' ? styles.active : ''
-              }`}
-            >
-              <div className={styles.workflowCardIcon}>
-                {getStepIcon(step.key)}
-              </div>
-              <div className={styles.workflowCardInfo}>
-                <Text strong>{step.title}</Text>
-                <div className={styles.workflowCardCount}>
-                  <Badge
-                    count={step.count}
-                    style={{
-                      backgroundColor:
-                        step.status === 'process' ? '#1890ff' : '#8c8c8c',
-                    }}
-                  />
-                  <Text type="secondary">cần xử lý</Text>
-                </div>
-              </div>
-              <Button
-                type={step.status === 'process' ? 'primary' : 'default'}
-                size="small"
-                href={step.link}
-                icon={<ArrowRightOutlined />}
-              >
-                Xử lý
-              </Button>
-            </div>
-          ))}
-      </div>
-    </div>
-  );
-};
-
 // ============ TASK LIST FOR APPROVAL ============
 // Spec 4.3: Công việc cần duyệt trong tuần
 
@@ -427,7 +326,6 @@ const HomeForPhongKH: React.FC = () => {
   const currentUser = initialState?.currentUser;
   const [summaryCards, setSummaryCards] = useState<HomeSummaryCard[]>([]);
   const [tasks, setTasks] = useState<HomeTaskItem[]>([]);
-  const [workflowSteps, setWorkflowSteps] = useState<WorkflowStep[]>([]);
   const [pendingProposals, setPendingProposals] = useState<HomeProjectShort[]>([]);
   const [topIdeas, setTopIdeas] = useState<HomeIdeaShort[]>([]);
   const [delayedProjects, setDelayedProjects] = useState<HomeProjectShort[]>([]);
@@ -437,17 +335,9 @@ const HomeForPhongKH: React.FC = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [
-          summaryRes,
-          taskRes,
-          workflowRes,
-          proposalRes,
-          ideaRes,
-          delayedRes,
-        ] = await Promise.all([
+        const [summaryRes, taskRes, proposalRes, ideaRes, delayedRes] = await Promise.all([
           fetchHomeSummary(),
           fetchHomeTasks(),
-          fetchWorkflowSteps(),
           fetchPendingProposals(),
           fetchHomeIdeas(),
           fetchDelayedProjects(),
@@ -455,7 +345,6 @@ const HomeForPhongKH: React.FC = () => {
 
         if (summaryRes.success) setSummaryCards(summaryRes.data);
         if (taskRes.success) setTasks(taskRes.data);
-        if (workflowRes.success) setWorkflowSteps(workflowRes.data);
         if (proposalRes.success) setPendingProposals(proposalRes.data);
         if (ideaRes.success) {
           // Filter top ideas by score
@@ -479,7 +368,7 @@ const HomeForPhongKH: React.FC = () => {
       dataIndex: 'code',
       width: 110,
       render: (_, record) => (
-        <a href={`/proposals/${record.id}`}>{record.code}</a>
+        <a onClick={() => history.push(`/projects/register?id=${record.id}`)}>{record.code}</a>
       ),
     },
     {
@@ -488,23 +377,21 @@ const HomeForPhongKH: React.FC = () => {
       ellipsis: true,
     },
     {
-      title: 'Cấp',
+      title: 'Cấp đề tài',
       dataIndex: 'level',
-      width: 100,
-      render: (level) => {
-        const colors: Record<string, string> = {
-          'Cấp Trường': 'blue',
-          'Cấp Bộ': 'gold',
-          'Cấp Nhà nước': 'purple',
-        };
-        return <Tag color={colors[level as string] || 'default'}>{level}</Tag>;
-      },
+      width: 180,
+      ellipsis: true,
+      render: (_, record) => record.level || '—',
     },
     {
       title: 'Thao tác',
-      width: 100,
+      width: 110,
       render: (_, record) => (
-        <Button type="link" size="small" href={`/proposals/${record.id}/review`}>
+        <Button
+          type="link"
+          size="small"
+          onClick={() => history.push(`/projects/register?id=${record.id}`)}
+        >
           Xét duyệt
         </Button>
       ),
@@ -573,17 +460,11 @@ const HomeForPhongKH: React.FC = () => {
       ellipsis: true,
     },
     {
-      title: 'Cấp',
+      title: 'Cấp đề tài',
       dataIndex: 'level',
-      width: 90,
-      render: (level) => {
-        const colors: Record<string, string> = {
-          'Cấp Trường': 'blue',
-          'Cấp Bộ': 'gold',
-          'Cấp Nhà nước': 'purple',
-        };
-        return <Tag color={colors[level as string] || 'default'}>{level}</Tag>;
-      },
+      width: 180,
+      ellipsis: true,
+      render: (_, record) => record.level || '—',
     },
     {
       title: 'Tiến độ',
@@ -654,25 +535,6 @@ const HomeForPhongKH: React.FC = () => {
               ))}
         </div>
 
-        {/* Workflow Panel - Spec 4.2 */}
-        <ProCard
-          title={
-            <Space>
-              <ProjectOutlined />
-              <span>Quy trình xử lý nghiệp vụ</span>
-            </Space>
-          }
-          bordered
-          className={styles.workflowCard}
-          extra={
-            <Button type="link" href="/workflow">
-              Xem chi tiết
-            </Button>
-          }
-        >
-          <WorkflowPanel steps={workflowSteps} loading={loading} />
-        </ProCard>
-
         {/* Tables Row 1: Đề xuất mới + Ý tưởng chất lượng cao - Spec 4.3 */}
         <Row gutter={20}>
           <Col xs={24} lg={12}>
@@ -690,7 +552,7 @@ const HomeForPhongKH: React.FC = () => {
               bordered
               className={styles.tableCard}
               extra={
-                <Button type="link" href="/proposals">
+                <Button type="link" onClick={() => history.push('/projects/register')}>
                   Xem tất cả
                 </Button>
               }

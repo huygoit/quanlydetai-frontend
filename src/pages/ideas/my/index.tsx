@@ -394,8 +394,9 @@ const MyIdeasPage: React.FC = () => {
         modalProps={{
           destroyOnClose: true,
           maskClosable: false,
+          styles: { body: { maxHeight: '75vh', overflowY: 'auto' } },
         }}
-        width={640}
+        width={720}
       >
         <ProFormText
           name="title"
@@ -424,6 +425,12 @@ const MyIdeasPage: React.FC = () => {
           rules={[{ required: true, message: 'Vui lòng nhập tóm tắt' }]}
           fieldProps={{ rows: 4 }}
         />
+        {editingIdea && (
+          <>
+            <Divider />
+            <IdeaCommentsPanel ideaId={editingIdea.id} />
+          </>
+        )}
       </ModalForm>
 
       {/* Drawer xem chi tiết */}

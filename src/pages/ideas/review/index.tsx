@@ -423,7 +423,8 @@ const IdeaReviewPage: React.FC = () => {
         return (
           <Space direction="vertical" size={0}>
             <Badge status={status.color as any} text={status.text} />
-            {record.status === 'APPROVED_FOR_ORDER' && (
+            {record.status === 'APPROVED_FOR_ORDER' &&
+              (access.canReviewIdea || access.canApproveIdea) && (
               <Button
                 type="link"
                 size="small"
@@ -432,7 +433,7 @@ const IdeaReviewPage: React.FC = () => {
                 style={{ paddingInline: 0, height: 'auto' }}
                 onClick={() => void handleInviteOutline(record)}
               >
-                Mời thuyết minh
+                Mời thực hiện thuyết minh
               </Button>
             )}
             {record.status === 'APPROVED_FOR_ORDER' && record.linkedProposalId ? (
@@ -789,14 +790,15 @@ const IdeaReviewPage: React.FC = () => {
                 Phê duyệt đặt hàng
               </Button>
             )}
-            {currentIdea?.status === 'APPROVED_FOR_ORDER' && (
+            {currentIdea?.status === 'APPROVED_FOR_ORDER' &&
+              (access.canReviewIdea || access.canApproveIdea) && (
               <Button
                 type="primary"
                 icon={<FileAddOutlined />}
                 loading={invitingId === currentIdea.id}
                 onClick={() => void handleInviteOutline(currentIdea)}
               >
-                Mời thuyết minh
+                Mời thực hiện thuyết minh
               </Button>
             )}
             {currentIdea?.status === 'APPROVED_FOR_ORDER' &&
@@ -851,24 +853,34 @@ const IdeaReviewPage: React.FC = () => {
               />
             )}
 
-            {/* Thông báo nếu đã khởi tạo đề tài */}
-            {currentIdea.linkedProposalId && (
+            {currentIdea.status === 'APPROVED_FOR_ORDER' && (
               <Alert
                 type="success"
                 showIcon
-                icon={<LinkOutlined />}
+                icon={<FileAddOutlined />}
                 style={{ marginBottom: 16 }}
-                message="Ý tưởng đã được phê duyệt để đăng ký đề xuất đề tài"
+                message="Ý tưởng đã phê duyệt đặt hàng"
+                description="Mời chủ nhiệm lập thuyết minh Module 4. Hệ thống tạo bản nháp thuyết minh và gửi thông báo cho chủ nhiệm."
                 action={
-                  <Button
-                    size="small"
-                    type="primary"
-                    onClick={() => moDeXuat(currentIdea)}
-                  >
-                    Xem đề xuất đề tài
-                  </Button>
+                  <Space direction="vertical" size={8}>
+                    {(access.canReviewIdea || access.canApproveIdea) && (
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<FileAddOutlined />}
+                        loading={invitingId === currentIdea.id}
+                        onClick={() => void handleInviteOutline(currentIdea)}
+                      >
+                        Mời thực hiện thuyết minh
+                      </Button>
+                    )}
+                    {currentIdea.linkedProposalId ? (
+                      <Button size="small" icon={<LinkOutlined />} onClick={() => moDeXuat(currentIdea)}>
+                        Xem đề xuất đề tài
+                      </Button>
+                    ) : null}
+                  </Space>
                 }
-                description={currentIdea.linkedProjectId ? `Mã đề xuất: ${currentIdea.linkedProjectId}` : undefined}
               />
             )}
 

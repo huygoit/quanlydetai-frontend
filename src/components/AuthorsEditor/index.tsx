@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { EditableProTable } from '@ant-design/pro-components';
 import type { ProColumns } from '@ant-design/pro-components';
-import { Alert, Space, Typography, Tag, Modal, Input, List, Button, Spin, Tabs } from 'antd';
+import { Alert, Select, Space, Typography, Tag, Modal, Input, List, Button, Spin, Tabs } from 'antd';
 import type { PublicationAuthor, AffiliationType } from '@/services/api/profilePublications';
 import {
   AUTHOR_AFFILIATION_MULTI_OPTIONS,
   AUTHOR_GENDER_OPTIONS,
-  AUTHOR_WORKPLACE_OTHER_UNIT,
   deriveAffiliationTypeFromUnits,
+  docTenDonViKhac,
+  ganTenDonViKhac,
+  laChuoiTenDonViKhac,
+  laMocDonViKhac,
   laTacGiaNhapTay,
   normalizeAffiliationUnits,
   normalizeAuthorGender,
@@ -38,6 +41,49 @@ import {
 import './index.less';
 
 const { Text } = Typography;
+
+/** Ô cơ quan: chọn danh mục; nếu «Đơn vị khác» thì hiện ô nhập tên. */
+function OCoQuanCongTac({
+  value,
+  onChange,
+}: {
+  value?: string[];
+  onChange?: (v: string[]) => void;
+}) {
+  const units = Array.isArray(value) ? value : [];
+  const chon = units.filter((u) => !laChuoiTenDonViKhac(u));
+  const tenKhac = docTenDonViKhac(units);
+  const coKhac = chon.some((u) => laMocDonViKhac(u));
+
+  return (
+    <Space direction="vertical" size={8} style={{ width: '100%' }}>
+      <Select
+        mode="multiple"
+        allowClear
+        style={{ width: '100%' }}
+        options={AUTHOR_AFFILIATION_MULTI_OPTIONS}
+        maxTagCount="responsive"
+        placeholder="Chọn một hoặc nhiều đơn vị"
+        value={chon}
+        onChange={(next) => {
+          const ds = (next as string[]) || [];
+          const vanChonKhac = ds.some((u) => laMocDonViKhac(u));
+          onChange?.(ganTenDonViKhac(ds, vanChonKhac ? tenKhac : ''));
+        }}
+      />
+      {coKhac ? (
+        <Input
+          allowClear
+          maxLength={200}
+          placeholder="Nhập tên đơn vị khác"
+          value={tenKhac}
+          onKeyDown={(e) => e.stopPropagation()}
+          onChange={(e) => onChange?.(ganTenDonViKhac(chon, e.target.value))}
+        />
+      ) : null}
+    </Space>
+  );
+}
 
 /** So khớp chủ hồ sơ (API có thể trả profileId kiểu số hoặc client so sánh lỏng) */
 function rowMatchesOwner(
@@ -801,45 +847,48 @@ const AuthorsEditor: React.FC<AuthorsEditorProps> = ({
     {
       title: 'Cơ quan công tác',
       dataIndex: 'affiliationUnits',
-      valueType: 'select',
-      width: 260,
+      width: 320,
       editable: (_, record) => choPhepSuaThongTin(record),
-      fieldProps: {
-        mode: 'multiple',
-        options: AUTHOR_AFFILIATION_MULTI_OPTIONS,
-        maxTagCount: 'responsive',
-        placeholder: 'Chọn một hoặc nhiều đơn vị',
-      },
       formItemProps: {
         rules: [
           { required: true, message: 'Chọn cơ quan công tác' },
           {
             validator: async (_, value: unknown) => {
-              if (Array.isArray(value) && value.length > 0) return;
-              throw new Error('Cần chọn ít nhất 1 đơn vị');
+              const ds = Array.isArray(value) ? value.map((v) => String(v)) : [];
+              const chon = ds.filter((v) => !laChuoiTenDonViKhac(v));
+              if (chon.length === 0) throw new Error('Cần chọn ít nhất 1 đơn vị');
+              if (chon.some((v) => laMocDonViKhac(v)) && !docTenDonViKhac(ds).trim()) {
+                throw new Error('Nhập tên đơn vị khác');
+              }
             },
           },
         ],
       },
+      renderFormItem: () => <OCoQuanCongTac />,
       render: (_, record) => {
         if (!Array.isArray(record.affiliationUnits) || record.affiliationUnits.length === 0) return '-';
+        const tenKhac = docTenDonViKhac(record.affiliationUnits);
+        const hien = record.affiliationUnits.filter((u) => !laChuoiTenDonViKhac(u));
         return (
           <Space size={[4, 4]} wrap>
-            {record.affiliationUnits.map((u) => (
-              <Tag
-                key={`${record.id}-${u}`}
-                color={u === AUTHOR_WORKPLACE_OTHER_UNIT ? 'orange' : 'geekblue'}
-                style={{
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-word',
-                  lineHeight: '18px',
-                  height: 'auto',
-                  maxWidth: '100%',
-                }}
-              >
-                {u}
-              </Tag>
-            ))}
+            {hien.map((u) => {
+              const laKhac = laMocDonViKhac(u);
+              return (
+                <Tag
+                  key={`${record.id}-${u}`}
+                  color={laKhac ? 'orange' : 'geekblue'}
+                  style={{
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                    lineHeight: '18px',
+                    height: 'auto',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {laKhac ? (tenKhac.trim() ? `Đơn vị khác: ${tenKhac.trim()}` : u) : u}
+                </Tag>
+              );
+            })}
           </Space>
         );
       },

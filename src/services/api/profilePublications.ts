@@ -65,6 +65,8 @@ export const UDN_AFFILIATION_UNITS = [
 
 export const AUTHOR_WORKPLACE_OTHER_UNIT = 'Other Organization (Đơn vị khác)' as const;
 const LEGACY_AUTHOR_WORKPLACE_OTHER_UNIT = 'Đơn vị khác' as const;
+/** Tiền tố lưu tên đơn vị tự nhập trong mảng affiliation_units (không cần cột mới). */
+export const OTHER_UNIT_NAME_PREFIX = '__OTHER_NAME__:';
 
 /** Lựa chọn cơ quan công tác trên form tác giả (cho phép chọn nhiều). */
 export const AUTHOR_AFFILIATION_MULTI_OPTIONS: { value: string; label: string }[] = [
@@ -77,8 +79,10 @@ function uniqueNonEmptyStrings(values: unknown): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of values) {
-    const v = String(raw ?? '').trim();
-    if (!v) continue;
+    const s = String(raw ?? '');
+    // Tên đơn vị khác giữ nguyên dấu cách đang gõ; chỉ bỏ khi lưu.
+    const v = s.startsWith(OTHER_UNIT_NAME_PREFIX) ? s : s.trim();
+    if (!v || v === OTHER_UNIT_NAME_PREFIX) continue;
     if (seen.has(v)) continue;
     seen.add(v);
     out.push(v);
@@ -86,13 +90,40 @@ function uniqueNonEmptyStrings(values: unknown): string[] {
   return out;
 }
 
+export function laChuoiTenDonViKhac(value: string) {
+  return value.startsWith(OTHER_UNIT_NAME_PREFIX);
+}
+
+export function laMocDonViKhac(value: string) {
+  return (
+    value === AUTHOR_WORKPLACE_OTHER_UNIT ||
+    value === LEGACY_AUTHOR_WORKPLACE_OTHER_UNIT ||
+    laChuoiTenDonViKhac(value)
+  );
+}
+
+/** Tên đơn vị người dùng gõ khi chọn «Đơn vị khác» — giữ dấu cách đang nhập. */
+export function docTenDonViKhac(units: unknown): string {
+  const list = Array.isArray(units) ? units : [];
+  const hit = list.map((v) => String(v ?? '')).find((v) => laChuoiTenDonViKhac(v));
+  return hit ? hit.slice(OTHER_UNIT_NAME_PREFIX.length) : '';
+}
+
+/** Gắn / bỏ tên đơn vị khác vào danh sách đơn vị đã chọn. */
+export function ganTenDonViKhac(units: string[], ten: string): string[] {
+  const chon = uniqueNonEmptyStrings(units).filter((v) => !laChuoiTenDonViKhac(v));
+  const coKhac = chon.some(
+    (v) => v === AUTHOR_WORKPLACE_OTHER_UNIT || v === LEGACY_AUTHOR_WORKPLACE_OTHER_UNIT,
+  );
+  if (!coKhac || ten.length === 0) return chon;
+  return [...chon, `${OTHER_UNIT_NAME_PREFIX}${ten}`];
+}
+
 /** Suy ra affiliation_type từ danh sách đơn vị người dùng chọn. */
 export function deriveAffiliationTypeFromUnits(units: string[]): AffiliationType {
   const picked = uniqueNonEmptyStrings(units);
-  const hasOutside = picked.includes(AUTHOR_WORKPLACE_OTHER_UNIT) || picked.includes(LEGACY_AUTHOR_WORKPLACE_OTHER_UNIT);
-  const hasUdn = picked.some(
-    (v) => v !== AUTHOR_WORKPLACE_OTHER_UNIT && v !== LEGACY_AUTHOR_WORKPLACE_OTHER_UNIT
-  );
+  const hasOutside = picked.some((v) => laMocDonViKhac(v));
+  const hasUdn = picked.some((v) => !laMocDonViKhac(v));
   if (hasOutside && hasUdn) return 'MIXED';
   if (hasOutside) return 'OUTSIDE';
   return 'UDN_ONLY';
@@ -791,7 +822,13 @@ function publicationAuthorToApiPayload(a: PublicationAuthor) {
     student_id: coerceStudentId(a.studentId),
     gender: nhapTay ? a.gender ?? null : null,
     full_name: a.fullName,
-    affiliation_units: uniqueNonEmptyStrings(a.affiliationUnits),
+    affiliation_units: uniqueNonEmptyStrings(a.affiliationUnits)
+      .map((v) => {
+        if (!v.startsWith(OTHER_UNIT_NAME_PREFIX)) return v;
+        const ten = v.slice(OTHER_UNIT_NAME_PREFIX.length).trim();
+        return ten ? `${OTHER_UNIT_NAME_PREFIX}${ten}` : '';
+      })
+      .filter((v) => v.length > 0),
     author_order: a.authorOrder,
     is_top_author: a.isTopAuthor,
     is_corresponding: a.isCorresponding,

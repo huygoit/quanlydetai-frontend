@@ -6,14 +6,15 @@
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { Badge, Button, Card, Col, Drawer, Descriptions, Progress, Row, Space, Tag, Typography, Alert, Popconfirm, message } from 'antd';
-import { CheckCircleOutlined, CloseCircleOutlined, EyeOutlined, LinkOutlined, TrophyOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, CloseCircleOutlined, EyeOutlined, FileAddOutlined, LinkOutlined, TrophyOutlined } from '@ant-design/icons';
 import IdeaCommentsPanel from '../components/IdeaCommentsPanel';
 import { MAX_WEIGHTED_SCORE, SCORING_CRITERIA } from '@/services/api/ideaCouncil';
 import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { history } from '@umijs/max';
+import { history, useAccess } from '@umijs/max';
 import {
   queryIdeas,
+  inviteIdeaToOutline,
   IDEA_STATUS_MAP,
   IDEA_PRIORITY_MAP,
   type Idea,
@@ -37,7 +38,26 @@ const REJECT_STAGE_MAP: Record<string, string> = {
 const { Text } = Typography;
 
 const IdeaListPage: React.FC = () => {
+  const access = useAccess();
   const actionRef = useRef<ActionType>();
+  const [invitingId, setInvitingId] = useState<number | null>(null);
+  const duocMoiThuyetMinh = !!(access.canReviewIdea || access.canApproveIdea);
+
+  const moiThuyetMinh = async (idea: Idea) => {
+    setInvitingId(idea.id);
+    try {
+      const res = await inviteIdeaToOutline(idea.id);
+      if (res.success && res.data) {
+        message.success(res.message || `Đã mời thuyết minh ${res.data.outlineCode}`);
+      } else {
+        message.error(res.message || 'Không thể mời thực hiện thuyết minh');
+      }
+    } catch {
+      message.error('Lỗi khi mời thực hiện thuyết minh');
+    } finally {
+      setInvitingId(null);
+    }
+  };
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [currentIdea, setCurrentIdea] = useState<Idea | null>(null);
   const [unitOptions, setUnitOptions] = useState<SelectOption[]>([]);
@@ -160,6 +180,18 @@ const IdeaListPage: React.FC = () => {
         return (
           <Space direction="vertical" size={0}>
             <Badge status={status.color as any} text={status.text} />
+            {record.status === 'APPROVED_FOR_ORDER' && duocMoiThuyetMinh ? (
+              <Button
+                type="link"
+                size="small"
+                icon={<FileAddOutlined />}
+                loading={invitingId === record.id}
+                style={{ paddingInline: 0, height: 'auto' }}
+                onClick={() => void moiThuyetMinh(record)}
+              >
+                Mời thực hiện thuyết minh
+              </Button>
+            ) : null}
             {record.status === 'APPROVED_FOR_ORDER' && record.linkedProposalId ? (
               <Button
                 type="link"
@@ -288,24 +320,40 @@ const IdeaListPage: React.FC = () => {
               />
             )}
 
-            {/* Thông báo nếu đã khởi tạo đề tài */}
-            {currentIdea.linkedProposalId && (
+            {currentIdea.status === 'APPROVED_FOR_ORDER' && (
               <Alert
                 type="success"
                 showIcon
-                icon={<LinkOutlined />}
+                icon={<FileAddOutlined />}
                 style={{ marginBottom: 16 }}
-                message="Ý tưởng đã được phê duyệt để đăng ký đề xuất đề tài"
+                message="Ý tưởng đã phê duyệt đặt hàng"
+                description="Mời chủ nhiệm lập thuyết minh Module 4. Hệ thống tạo bản nháp thuyết minh và gửi thông báo cho chủ nhiệm."
                 action={
-                  <Button
-                    size="small"
-                    type="primary"
-                    onClick={() => history.push(`/projects/register/form/${currentIdea.linkedProposalId}`)}
-                  >
-                    Xem đề xuất đề tài
-                  </Button>
+                  <Space direction="vertical" size={8}>
+                    {duocMoiThuyetMinh && (
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<FileAddOutlined />}
+                        loading={invitingId === currentIdea.id}
+                        onClick={() => void moiThuyetMinh(currentIdea)}
+                      >
+                        Mời thực hiện thuyết minh
+                      </Button>
+                    )}
+                    {currentIdea.linkedProposalId ? (
+                      <Button
+                        size="small"
+                        icon={<LinkOutlined />}
+                        onClick={() =>
+                          history.push(`/projects/register/form/${currentIdea.linkedProposalId}`)
+                        }
+                      >
+                        Xem đề xuất đề tài
+                      </Button>
+                    ) : null}
+                  </Space>
                 }
-                description={currentIdea.linkedProjectId ? `Mã đề xuất: ${currentIdea.linkedProjectId}` : undefined}
               />
             )}
 
