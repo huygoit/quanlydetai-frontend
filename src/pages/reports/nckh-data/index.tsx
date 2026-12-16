@@ -226,7 +226,7 @@ const NckhDataReportPage: React.FC = () => {
             type="info"
             showIcon
             style={{ marginLeft: 16, padding: '2px 10px', fontSize: 13 }}
-            message="Số liệu đếm theo loại kết quả NCKH đã chọn trong Cấu hình cột (L1 → L2 → L3). Cột Giờ NCKH tính theo ngày xuất bản trong khoảng lọc."
+            message="Số liệu đếm theo loại kết quả NCKH đã chọn, gồm cả bài người đó là đồng tác giả. Cột Giờ NCKH tính theo ngày xuất bản trong khoảng lọc."
           />
         ),
         breadcrumb: {},
